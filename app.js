@@ -1,0 +1,444 @@
+/* Canlı Defter — app logic: router, reader, retrieval practice, Leitner, labs */
+'use strict';
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+const store = {
+  get(k, d){ try{ return JSON.parse(localStorage.getItem('cd.'+k)) ?? d }catch{ return d } },
+  set(k, v){ localStorage.setItem('cd.'+k, JSON.stringify(v)) }
+};
+const B = window.BOOK;
+const ALLQ = B.chapters.flatMap(c => c.questions.map((q,i)=>({...q, id:`c${c.n}q${i}`, ch:c.n})));
+
+/* ---------- language detection ---------- */
+const TRW = /\b(bir|ve|ile|için|bu|şu|değildir|olarak|her|hangi|sonra|önce|göre|daha|çok|ise|gibi|kadar|içinde|üzerinde|yapar|kullanır|taşır|bulunur|sağlar|oluşur|göst|hangi|etkiler|değiş|sayesinde|yardımıyla)\b/g;
+const ENW = /\b(the|and|of|is|are|in|to|a|an|which|for|with|that|this|from|when|into|can|must|may|both|each|becomes?|found|supports?|infer)\b/gi;
+function langOf(t){
+  const tr = (t.match(TRW)||[]).length + (t.match(/[çğıöşü]/g)||[]).length*1.5;
+  const en = (t.match(ENW)||[]).length;
+  if (en >= tr && tr < 3) return 'en';
+  if (tr > en + 1) return 'tr';
+  return 'mix';
+}
+
+/* ---------- Leitner ---------- */
+const BOX_DAYS = [0, 1, 2, 4, 9, 30]; // box 0 = retest today
+function leitner(){ return store.get('leitner', {}) }
+function schedule(id, ok, conf){ // conf: 0 unsure .. 2 sure
+  const L = leitner(); const cur = L[id] || {box:0};
+  let b = ok ? Math.min(5, Math.max(1, cur.box + (conf===2?2:1))) : 0;
+  const due = Date.now() + (b===0 ? 10*60*1000 : BOX_DAYS[b]*864e5);
+  L[id] = {box:b, due}; store.set('leitner', L);
+}
+const dueList = () => ALLQ.filter(q => { const e = leitner()[q.id]; return e && e.due <= Date.now(); });
+
+/* ---------- progress / errors ---------- */
+const seen = () => store.get('seen', {});           // {"3:12": true} chapter:page
+const markSeen = (ch,pg) => { const s = seen(); s[ch+':'+pg]=true; store.set('seen', s); };
+const errs = () => store.get('errors', []);
+function logErr(q){ const l = errs(); if(!l.find(e=>e.id===q.id)){ l.unshift({id:q.id, ch:q.ch, page:q.page, when:Date.now(), stem:q.stem||q.raw.slice(0,140)}); store.set('errors', l.slice(0,200)); } }
+
+/* ---------- chrome ---------- */
+function toolbar(extra=[]){
+  const due = dueList().length;
+  $('#toolbar').innerHTML = `
+    <div class="seg" role="group" aria-label="Dil / language">
+      ${['tr','both','en'].map(m=>`<button data-lang="${m}" class="${langMode()===m?'on':''}">${{tr:'TR',both:'TR+EN',en:'EN'}[m]}</button>`).join('')}
+    </div>
+    <a class="btn ghost" href="#/cards">🃏 ${due?`<span class="badge">${due}</span>`:'Tekrar'}</a>
+    <a class="btn ghost" href="#/quiz">🎓 Deneme</a>
+    <a class="btn ghost" href="#/errors">Hata Defteri${errs().length?` <span class="badge">${errs().length}</span>`:''}</a>
+    ...${''}${''}`.replace('...','');
+  $$('#toolbar [data-lang]').forEach(b => b.onclick = () => { store.set('lang', b.dataset.lang); applyLang(); toolbar(); const v=currentView; render(); });
+  $$('#toolbar a').forEach(a => {}); // hash links native
+}
+const langMode = () => store.get('lang', 'both');
+function applyLang(){ document.body.dataset.lang = langMode(); }
+
+/* ---------- reveal on scroll ---------- */
+let io;
+function revealize(root){
+  io?.disconnect();
+  io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }}), {threshold:.08});
+  $$('.blk,.chcard,.qcard', root).forEach((el,i) => { el.style.transitionDelay = Math.min(i*40, 350)+'ms'; io.observe(el); });
+}
+
+/* ---------- views ---------- */
+const app = $('#app');
+let currentView = '#/';
+function go(hash){ if(location.hash===hash) render(); else location.hash = hash; }
+
+function render(){
+  currentView = location.hash || '#/';
+  const m = /^#\/ch\/(\d+)/.exec(currentView);
+  if (currentView.startsWith('#/cards')) viewCards();
+  else if (currentView.startsWith('#/quiz')) viewExam();
+  else if (currentView.startsWith('#/errors')) viewErrors();
+  else if (currentView.startsWith('#/lab/')) viewLab();
+  else if (m) viewChapter(+m[1]);
+  else viewHome();
+  window.scrollTo({top:0});
+  revealize(app);
+}
+window.addEventListener('hashchange', render);
+
+function viewHome(){
+  const s = seen();
+  const totalPages = B.chapters.reduce((a,c)=>a+c.pages.length,0);
+  const seenCount = Object.keys(s).length;
+  const due = dueList().length;
+  app.innerHTML = `
+  <section class="hero">
+    <div class="kicker">TYT Biyoloji · ${new Date().getFullYear()+'–'+(new Date().getFullYear()+1)} · Malek Aldrea</div>
+    <h1>Okuma değil, <em>hatırlama</em> defteri</h1>
+    <p>Kitabın 8 bölümü, <b>kanıtlanmış öğrenme bilimi</b> ile yeniden düzenlendi: parçalı okuma, aktif hatırlama, aralıklı tekrar ve hata takibi. Türkçe soru dilini korur, İngilizce desteği tek dokunuşta açar.</p>
+    <div class="stats">
+      <div class="stat"><b>${Math.round(100*seenCount/totalPages)}%</b><span>okunan sayfa (${seenCount}/${totalPages})</span></div>
+      <div class="stat"><b>${due}</b><span>bugünkü tekrar (bilimsel aralıklı)</span></div>
+      <div class="stat"><b>${errs().length}</b><span>hata defterinde</span></div>
+      <div class="stat"><b>${ALLQ.length}</b><span>çözümlü soru + çıkarım merceği</span></div>
+    </div>
+    <p style="margin-top:16px"><a class="btn pri" href="#/ch/${nextChapter()}">Devam et → Bölüm ${nextChapter()}</a></p>
+  </section>
+  <div class="map">${B.chapters.map((c,i)=>{
+    const total = c.pages.length, dn = c.pages.filter(p=>s[c.n+':'+p.page]).length;
+    const pct = Math.round(100*dn/total);
+    const cDue = dueList().filter(q=>q.ch===c.n).length;
+    return `<a class="chcard" href="#/ch/${c.n}" style="transition-delay:${i*55}ms">
+      ${cDue?`<span class="badge duechip">${cDue} 🔁</span>`:''}
+      <span class="num">${String(c.n).padStart(2,'0')}</span>
+      <div class="glyph">${{life:'🌱',molecules:'⚗️',cell:'🔬',transport:'💧',tree:'🌳',divide:'➗',genes:'🧬',eco:'🌍'}[c.icon]}</div>
+      <h3>${c.tr}</h3><div class="en">${c.en}</div>
+      <div class="meta"><div class="progbar"><i style="width:${pct}%"></i></div><span>${pct}% · ${c.questions.length} soru</span></div>
+    </a>`;}).join('')}
+  </div>
+  <section class="lab" style="margin-top:26px">
+    <h3>🧪 Laboratuvarlar — animate edilmiş kavramlar</h3>
+    <p class="sub">Çift-kodlama (dual coding): kavramı hem kelimeden hem hareketli görüntüden kodla. Animasyon süs değil, nedeni gösterir.</p>
+    <div class="row"><a class="btn" href="#/lab/osmos">💧 Osmoz simülasyonu</a><a class="btn" href="#/lab/mitosis">➗ Mitoz aşamaları</a><a class="btn" href="#/lab/punnett">🧬 Punnett karesi</a></div>
+  </section>`;
+  toolbar();
+}
+function nextChapter(){ const s = seen(); const c = B.chapters.find(c=>c.pages.some(p=>!s[c.n+':'+p.page])); return c?c.n:1; }
+
+/* ---------- chapter reader ---------- */
+function viewChapter(n){
+  const c = B.chapters.find(x=>x.n===n); if(!c) return go('#/');
+  let idx = +( /\/p\/(\d+)/.exec(currentView)?.[1] ?? firstUnseen(c) );
+  idx = Math.max(0, Math.min(c.pages.length-1, idx));
+  const page = c.pages[idx];
+  const s = seen(); markSeen(n, page.page);
+  const body = page.blocks.map(b => blockHTML(b)).join('');
+  app.innerHTML = `
+    <div class="chhead"><canvas id="chmotif" width="220" height="220"></canvas>
+      <div class="supp-flag">${page.supp?'Konu Eki / Topic Supplement':`Sayfa ${String(page.page).padStart(3,'0')}`}</div>
+      <h2>${String(c.n).padStart(2,'0')} · ${c.tr}</h2><p class="en">${c.en}</p>
+      <div class="pager">
+        <div class="dots" title="Sayfalar">${c.pages.map((p,i)=>`<i class="${s[c.n+':'+p.page]?'seen':''} ${i===idx?'cur':''}" data-pg="${i}"></i>`).join('')}</div>
+        <div style="display:flex;gap:8px">
+          ${c.questions.length?`<a class="btn ghost" href="#/ch/${n}#qs">❓ Bu bölümün soruları</a>`:''}
+          <button class="btn ghost" id="prevP" ${idx===0?'disabled style=opacity:.4':''}>←</button>
+          <button class="btn pri" id="nextP">${idx===c.pages.length-1?'Bölüm bitti ✓':'Sonraki →'}</button>
+        </div>
+      </div>
+    </div>
+    <div class="blocks">${body}</div>
+    ${c.questions.length && page.page%4===1 ? qcardHTML(pickQfor(c, idx)) : ''}
+    <div id="qslot"></div>`;
+  $$('.dots i').forEach(d => d.onclick = () => { location.hash = `#/ch/${n}/p/${+d.dataset.pg}`; });
+  $('#prevP')?.addEventListener('click', ()=>{ location.hash = `#/ch/${n}/p/${idx-1}`; });
+  $('#nextP')?.addEventListener('click', ()=>{ if(idx<c.pages.length-1) location.hash = `#/ch/${n}/p/${idx+1}`; else go('#/'); });
+  bindQcards();
+  motif(c.icon);
+  toolbar();
+  if (location.hash.endsWith('#qs')) $('#qslot')?.scrollIntoView();
+}
+function firstUnseen(c){ const s = seen(); const i = c.pages.findIndex(p=>!s[c.n+':'+p.page]); return i<0?0:i; }
+function pickQfor(c, idx){ const qs = ALLQ.filter(q => q.ch === c.n); return qs.length ? qs[idx % qs.length] : null; }
+
+function blockHTML(b){
+  if (/^[A-ZÇĞİÖŞÜ0-9 ,\.\-–—/•:()%]{6,70}$/.test(b) && b.includes(' ')) return `<div class="blk head">${esc(b)}</div>`;
+  const L = langOf(b);
+  if (L==='en' && langMode()!=='en') return `<div class="blk para en-block"><span class="en-only">${esc(b)}</span></div>`;
+  if (L==='tr') return `<div class="blk para tr-main">${esc(b)}</div>`;
+  // mixed TR+EN paragraph: split at likely EN sentence start
+  const sp = splitBilingual(b);
+  if (sp) return `<div class="blk para tr-main">${esc(sp.tr)}<span class="enmirror en-only">${esc(sp.en)}</span></div>`;
+  return `<div class="blk para">${esc(b)}</div>`;
+}
+function splitBilingual(b){
+  // find a sentence start beginning with an EN function word
+  const re = /(?:^|(?<=[.!?]))\s*(?=(The|This|These|An\s|A\s|It\s|They|Which|When|Both|Each|Water|Cells|Proteins|DNA|An amino|A researcher|A student)\b)/g;
+  let m, first = -1;
+  while ((m = re.exec(b))) { const tail = b.slice(m.index); if ((tail.match(ENW)||[]).length >= 4 && (tail.match(TRW)||[]).length <= 1) { first = m.index; break; } }
+  if (first > 20) { const tr = b.slice(0,first).trim(), en = b.slice(first).trim();
+    if (langOf(tr)!=='en' && langOf(en)==='en') return {tr, en}; }
+  return null;
+}
+const esc = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- question card (retrieval + self-explanation) ---------- */
+function qcardHTML(q){
+  if (!q) return '';
+  const sp = q.stem ? splitBilingual(q.stem) : null;
+  const opts = (q.options && q.options.length>=4) ? q.options : null;
+  return `<div class="qwrap"><div class="qcard" data-qid="${q.id}">
+    <div class="src">❓ Çözümlü soru · Sayfa ${q.page} · önce KENDİN cevapla — denemeden önce hatırlamak, okumaktan 2× güçlü iz bırakır</div>
+    <p class="stem">${esc(sp?sp.tr:(q.stem||q.raw.slice(0,260)))}</p>
+    ${sp?`<p class="stem-en en-only">${esc(sp.en)}</p>`:''}
+    ${opts ? opts.map((o,i)=>`<button class="opt" data-i="${String.fromCharCode(65+i)}">${String.fromCharCode(65+i)}) ${esc(o)}</button>`).join('')
+      : `<button class="btn pri reveal-answer">◉ Cevabımı düşündüm — göster</button>`}
+    <div class="reveal why"><h4>Çözüm mantığı / Reasoning</h4><p>${esc(q.reasoning||'')}</p></div>
+    <div class="reveal"><h4>Çeldirici merceği / Distractor lens</h4><p>${esc(q.distractor||'')}</p>
+      <div class="takeaway"><b>CEVAP: ${q.answer||'—'}</b>${q.takeaway?` · 💡 ${esc(q.takeaway)}`:''}</div></div>
+    <div class="reveal selfprompt">✍️ Neden bu cevap? Kendi cümlenle tek satır yaz (kendi kendine açıklama = en ucuz hafıza hilesi):<textarea data-note></textarea></div>
+    <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">Ne kadar emindin?</span>
+      <button class="btn" data-conf="0">🤔 Tahmin</button><button class="btn" data-conf="1">🙂 Eminim</button><button class="btn" data-conf="2">😎 Çok emin</button></div>
+  </div></div>`;
+}
+function bindQcards(){
+  $$('.qcard').forEach(card => {
+    const q = ALLQ.find(x=>x.id===card.dataset.qid); if(!q) return;
+    let chosen = null;
+    const show = sel => { $$('.reveal', card).forEach((r,i)=>{ if(sel==null||i<=sel) r.classList.add('show'); }); };
+    $$('.opt', card).forEach(o => o.onclick = () => {
+      if (chosen) return; chosen = o.dataset.i;
+      $$('.opt', card).forEach(b => { if(b.dataset.i===q.answer) b.classList.add('right'); else if(b===o && chosen!==q.answer) b.classList.add('wrong'); else b.classList.add('dim'); });
+      const ok = chosen===q.answer; if(!ok) logErr(q);
+      show(1); if(ok) show(3);
+      if(!ok) setTimeout(()=>{ $$('.reveal.why',card)[0]?.classList.add('show'); }, 650); // feedback timing: let them feel the miss first
+    });
+    $('.reveal-answer', card)?.addEventListener('click', e => { e.target.style.display='none'; show(0); });
+    $$('.conf .btn', card).forEach(b => b.onclick = () => {
+      const ok = chosen ? chosen===q.answer : true;
+      schedule(q.id, ok, +b.dataset.conf);
+      $$('.conf', card).forEach(c=>c.style.opacity=.45); b.style.opacity=1;
+      b.insertAdjacentHTML('afterend','<span style="font-size:12.5px;color:var(--green)">✓ Takvime alındı</span>');
+    });
+  });
+}
+
+/* ---------- flashcards (Leitner recall) ---------- */
+function viewCards(){
+  const due = dueList();
+  app.innerHTML = `<section class="hero"><div class="kicker">Aralıklı tekrar / spaced repetition</div>
+    <h1>${due.length?`Bugün <em>${due.length}</em> kart`:'Tekrar yok 🎉'}</h1>
+    <p>Bilimsel aralıklar: bugün hatırladığın bilgi 1→2→4→9→30 gün sonra tekrar sorulur. Zor kartlar erkene döner.</p></section>
+    <div id="cardslot">${due.length ? cardHTML(due[0], due.length) : `<p style="text-align:center"><a class="btn pri" href="#/">Kitaba dön</a></p>`}</div>`;
+  bindCardCycle(due);
+  toolbar();
+}
+function cardHTML(q, left){
+  const sp = q.stem ? splitBilingual(q.stem) : null;
+  return `<div class="qwrap"><div class="qcard" data-qid="${q.id}">
+    <div class="src">🃏 Hatırlama kartı · Bölüm ${q.ch} · Sayfa ${q.page} · ${left} kaldı${left>1?' — önce hatırlamaya ÇALIŞ':''}</div>
+    <p class="stem">${esc(sp?sp.tr:(q.stem||q.raw.slice(0,260)))}</p>
+    <button class="btn pri reveal-answer" style="margin-top:8px">Cevabı aç</button>
+    <div class="reveal why"><h4>Cevap ${q.answer||''}</h4><p>${esc(q.reasoning||q.raw.slice(0,300))}</p>
+      ${q.takeaway?`<div class="takeaway">💡 ${esc(q.takeaway)}</div>`:''}</div>
+    <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">Nasıl geçti?</span>
+      <button class="btn" data-conf="-1">😵 Zordu</button><button class="btn" data-conf="0">🙂 İyiydi</button><button class="btn" data-conf="1">😎 Kolaydı</button></div>
+  </div></div>`;
+}
+function bindCardCycle(due){
+  const slot = $('#cardslot'); if(!slot || !due.length) return;
+  let i = 0;
+  const bind = () => {
+    const card = $('.qcard', slot); if(!card) return;
+    const q = due[i];
+    const showRev = () => { $$('.reveal', card).forEach(r=>r.classList.add('show')); };
+    $('.reveal-answer', card)?.addEventListener('click', e => { e.target.style.display='none'; showRev(); });
+    $$('.conf .btn', card).forEach(b => b.onclick = () => {
+      const c = +b.dataset.conf;
+      schedule(q.id, c>=0, c>0?2:c===0?1:0);
+      if (c<0) logErr(q);
+      i++;
+      slot.innerHTML = i < due.length ? cardHTML(due[i], due.length-i) : `<section class="hero"><h1>Hepsi bitti ✨</h1><p>Yarının kartları takvimde. Şimdi en güçlü unutkanlık anında tekrar ettin.</p><p><a class="btn pri" href="#/">Dönerken bölüm oku →</a></p></section>`;
+      bind();
+    });
+    revealize(slot);
+  };
+  bind();
+}
+
+/* ---------- exam mode (interleaved) ---------- */
+function viewExam(){
+  const set = store.get('exam', null) || pickExam();
+  store.set('exam', set);
+  let n = 0, score = 0, answers = [];
+  app.innerHTML = `<section class="hero"><div class="kicker">Deneme / mixed exam</div><h1>Karışık <em>deneme</em></h1>
+    <p>Bölümler karışık gelir — interleaving, sınav günündeymiş gibi hangi bilgiyi çağıracağını da sana seçtirir.</p></section><div id="examslot"></div>`;
+  const slot = $('#examslot');
+  const draw = () => {
+    if (n >= set.length){
+      slot.innerHTML = `<section class="hero"><h1>${score}/${set.length}</h1><p>${score/set.length>=.7?'TYT standardında gidiyorsun 💪':'Hatalar deftere düştü — oralardan başla.'}</p>
+        <p><a class="btn pri" href="#/errors">Hataları incele →</a> <button class="btn" id="again">Yeni set</button></p></section>`;
+      $('#again').onclick = () => { store.set('exam', pickExam()); render(); };
+      return;
+    }
+    const q = ALLQ.find(x=>x.id===set[n]);
+    slot.innerHTML = `<div style="font-size:13px;color:var(--ink-faint);margin:8px 0">${n+1}/${set.length} · Bölüm ${q.ch}</div>` + qcardHTML(q).replace('data-qid', 'data-qid');
+    bindQcards();
+    const card = $('.qcard', slot);
+    const conf = $('.conf', card);
+    const orig = $$('.conf .btn', card);
+    orig.forEach(b => b.addEventListener('click', () => { n++; setTimeout(draw, 250); }, {once:true}));
+    revealize(slot);
+  };
+  draw(); toolbar();
+}
+function pickExam(){ const pool=[...ALLQ].sort(()=>Math.random()-.5).slice(0,10); return pool.map(q=>q.id); }
+
+/* ---------- error log ---------- */
+function viewErrors(){
+  const l = errs();
+  app.innerHTML = `<section class="hero"><div class="kicker">Hata defteri / error log</div><h1>Hataların <em>en iyi öğretmenin</em></h1>
+    <p>Kitabın sonundaki defterin dijitali: yanlışlarını burada topla, kartlara karışsın.</p></section>
+    <div class="qwrap">${l.length ? l.map(e=>{ const q = ALLQ.find(x=>x.id===e.id);
+      return `<div class="qcard" style="opacity:.95"><div class="src">Bölüm ${e.ch} · Sayfa ${e.page} · ${new Date(e.when).toLocaleDateString('tr')}</div>
+      <p class="stem">${esc((e.stem||'').slice(0,240))}</p>${q?`<p style="font-size:14px;color:var(--ink-soft)"><b>${q.answer}</b> · ${esc(q.reasoning||'')}</p>`:''}</div>`;}).join('')
+      : '<p style="text-align:center;color:var(--ink-soft)">Henüz hata yok. Soru çözünce dolacak.</p>'}
+    </div>
+    ${l.length?'<p style="margin-top:18px"><button class="btn ghost" id="wipe">Defteri temizle</button></p>':''}`;
+  $('#wipe')?.addEventListener('click', ()=>{ store.set('errors', []); render(); });
+  toolbar();
+}
+
+/* ---------- labs ---------- */
+function viewLab(){
+  const kind = location.hash.split('/')[2];
+  app.innerHTML = `<section class="hero"><div class="kicker">Laboratuvar</div><h1 id="labtitle"></h1></section><div id="labslot"></div><p style="margin-top:14px"><a class="btn ghost" href="#/">← Haritaya dön</a></p>`;
+  if (kind==='osmos') labOsmos(); else if (kind==='mitosis') labMitosis(); else if (kind==='punnett') labPunnett();
+  toolbar();
+}
+function labOsmos(){
+  $('#labtitle').textContent = '💧 Osmoz — su neden tuzun peşinden gider?';
+  $('#labslot').innerHTML = `<div class="lab"><canvas id="osm" height="260"></canvas>
+    <div class="row"><label style="font-size:13.5px">Sağ taraftaki tuz: <input id="salt" type="range" min="0" max="100" value="60" style="width:180px;vertical-align:middle"></label>
+    <button class="btn" id="pump">Çözeltiyi eşitle</button></div>
+    <p class="obs" id="osmobs"></p></div>
+    <div class="qcard"><div class="src">Neden önemli?</div><p class="stem">Bol su → az su yönüne (çok çözeltiden az çözeltiye) su geçişi = osmoz. Hücre tuzlu suya girerse sitoplazma su kaybeder (plazmoliz). Şimdi kaydıracı oyna ve su akışının yönünü tahmin et — sonra izle.</p></div>`;
+  const cv = $('#osm'), cx = cv.getContext('2d'); let parts = [], salt = 60, W;
+  const fit = () => { W = cv.clientWidth; cv.width = W; cv.height = 260; };
+  fit(); window.addEventListener('resize', fit);
+  const R = () => Math.random();
+  const seed = () => { parts = []; for (let i=0;i<240;i++) parts.push({x:R()*W, y:R()*260, side:0, kind:'w', vx:0, vy:0});
+    for (let i=0;i<salt*0.4;i++) parts.push({x:W*0.55+R()*W*0.42, y:R()*260, kind:'s', vx:0, vy:0});
+    for (let i=0;i<24;i++) parts.push({x:R()*W*0.45, y:R()*260, kind:'s', vx:0, vy:0}); };
+  seed();
+  $('#salt').oninput = e => { salt = +e.target.value; seed(); };
+  $('#pump').onclick = seed;
+  const MX = () => W*0.5;
+  function tick(){
+    if (!document.body.contains(cv) || location.hash !== '#/lab/osmos') return;
+    cx.clearRect(0,0,W,260);
+    cx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--blue-soft'); cx.fillRect(0,0,W,260);
+    // membrane
+    cx.strokeStyle = '#888'; cx.setLineDash([6,7]); cx.beginPath(); cx.moveTo(MX(),0); cx.lineTo(MX(),260); cx.stroke(); cx.setLineDash([]);
+    let flow = 0;
+    for (const p of parts){
+      p.x += (R()-.5)*2.4; p.y += (R()-.5)*2.4;
+      if (p.kind==='w' && Math.abs(p.x-MX()) < 3 && R() < (p.x < MX() ? salt/1400 : 0.05)) { p.x += p.x<MX() ? 6:-6; flow += p.x<MX()?1:-1; }
+      p.x = Math.max(2, Math.min(W-2, p.x)); p.y = Math.max(2, Math.min(258, p.y));
+      if (p.kind==='w'){ cx.fillStyle = 'rgba(80,150,220,.55)'; cx.beginPath(); cx.arc(p.x,p.y,2.2,0,7); cx.fill(); }
+      else { cx.fillStyle = '#c9a227'; cx.fillRect(p.x-2.5,p.y-2.5,5,5); }
+    }
+    const lv = 40 + Math.max(-30, Math.min(30, flow*0.6));
+    cx.fillStyle = 'rgba(80,150,220,.85)'; cx.fillRect(0, 260-(100+lv*0.5), W*0.5-2, 100+lv*0.5);
+    cx.fillStyle = 'rgba(80,150,220,.6)'; cx.fillRect(W*0.5+2, 260-(100-lv*0.5), W*0.5-2, 100-lv*0.5);
+    $('#osmobs').textContent = flow>1 ? `→ Su soldan sağa akıyor (tuzlu tarafa). Seviye sağda yükseliyor. Akış: ${flow}` : flow<-1 ? `← Su sağdan sola akıyor. Akış: ${-flow}` : 'Denge: iki yönde eşit akış (dinamik denge).';
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+function labMitosis(){
+  $('#labtitle').textContent = '➗ Mitoz — bir hücrenin kendi kopyası olması';
+  $('#labslot').innerHTML = `<div class="lab"><canvas id="mit" height="260"></canvas>
+    <div class="row">${['Interfaz','Profaz','Metafaz','Anafaz','Telofaz'].map((p,i)=>`<button class="btn ${i===0?'pri':''}" data-ph="${i}">${i+1}. ${p}</button>`).join('')}</div>
+    <p class="obs" id="mitobs"></p></div>
+    <div class="qcard"><div class="src">Sınav tuzağı</div><p class="stem">Kromozom sayısı 2n olan hücre mitozda <b>2n</b> kalır (kromatitler ayrılır, kromozom sayısı interfazda DNA replikasyonuyla iki katlanmaz — kromatit sayısı iki katına çıkar). Kopyala-yapıştır = eşeyli üremede değil, mitozda.</p></div>`;
+  const cv = $('#mit'), cx = cv.getContext('2d'); let ph = 0, t = 0;
+  const fit = () => { cv.width = cv.clientWidth; cv.height = 260; };
+  fit(); window.addEventListener('resize', fit);
+  const OBS = ['DNA serbest, kopyalanıyor (S). Kromozomlar henüz görünmez.',
+    'Zar erir, kromozomlar görünür (kromatit çiftleri). İğ iplikleri kurulur.',
+    'Kromozomlar ekvatoral düzlemde tek sıra — ANA FARK: metafazda tek sıra, mayoz-1de çift sıra!',
+    'Kardeş kromatitler kutuplara çekilir; ayrılınca HER BİRİ bir kromozomdur.',
+    'Çekirdek zarı yeniden oluşur, sitokinez → iki özdeş 2n hücre.'];
+  $$('[data-ph]').forEach(b => b.onclick = () => { ph = +b.dataset.ph; t = 0; $$('[data-ph]').forEach(x=>x.classList.toggle('pri', x===b)); $('#mitobs').textContent = OBS[ph]; });
+  $('#mitobs').textContent = OBS[0];
+  function tick(){
+    if (!document.body.contains(cv) || !location.hash.startsWith('#/lab/mitosis')) return;
+    t += 0.012; const W = cv.width, H = 260, mx = W/2, my = H/2;
+    cx.clearRect(0,0,W,H);
+    cx.strokeStyle = '#5b8'; cx.lineWidth = 3; cx.beginPath();
+    if (ph===4){ cx.ellipse(mx-70, my, 80, 90, 0, 0, 7); cx.stroke(); cx.beginPath(); cx.ellipse(mx+70, my, 80, 90, 0, 0, 7); cx.stroke(); }
+    else { cx.ellipse(mx, my, ph===4?150:140, 100, 0, 0, 7); cx.stroke(); }
+    const chrom = (x, y, s, col) => { cx.strokeStyle = col; cx.lineWidth = 5; cx.lineCap='round'; cx.beginPath();
+      cx.moveTo(x-6*s, y-14*s); cx.quadraticCurveTo(x+8*s, y-5*s, x-4*s, y+2*s); cx.quadraticCurveTo(x+9*s, y+8*s, x-6*s, y+16*s); cx.stroke(); };
+    const cols = ['#33608c','#b4405b','#1c7c54','#b7791f'];
+    if (ph===0){ for(let i=0;i<4;i++) { cx.globalAlpha=.5; chrom(mx+Math.cos(i*1.7+t)*45, my+Math.sin(i*1.7+t)*40, 1, cols[i]); cx.globalAlpha=1; } }
+    if (ph===1){ for(let i=0;i<4;i++) chrom(mx+Math.cos(i*1.57+.4)*55, my+Math.sin(i*1.57+.4)*45, 1.15, cols[i]); }
+    if (ph===2){ for(let i=0;i<4;i++) chrom(mx-8, my-63+i*42, 1.15, cols[i]); }
+    if (ph===3){ const d = 30+Math.sin(t*2)*34;
+      for(let i=0;i<4;i++){ chrom(mx-d-10, my-63+i*42, .9, cols[i]); chrom(mx+d+10, my-63+i*42, .9, cols[i]);
+        cx.strokeStyle='rgba(120,120,120,.5)'; cx.lineWidth=1; cx.beginPath(); cx.moveTo(mx-140,my-63+i*42); cx.lineTo(mx+140,my-63+i*42); cx.stroke(); } }
+    if (ph===4){ for(const off of [-70,70]) for(let i=0;i<4;i++){ chrom(mx+off-6, my-45+i*30, .8, cols[i]); } }
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+function labPunnett(){
+  $('#labtitle').textContent = '🧬 Punnett karesi — iki ebeveyn, dört olasılık';
+  const AL = [['M','sarı & düz (dominant)','m','yeşil & buruşuk (resesif)']];
+  $('#labslot').innerHTML = `<div class="lab">
+    <div class="row">Anne (ana birey): <select id="pa">${['MM','Mm','mm'].map(x=>`<option ${x==='Mm'?'selected':''}>${x}</option>`).join('')}</select>
+    Baba (baba birey): <select id="pb">${['MM','Mm','mm'].map(x=>`<option ${x==='Mm'?'selected':''}>${x}</option>`).join('')}</select></div>
+    <div class="punnett" id="grid"></div>
+    <p class="obs" id="pratio"></p></div>
+    <div class="qcard"><div class="src">Neden işe yarar?</div><p class="stem">Mayoz sırasında aleller ayrılır — her gamet tek bir alel taşır. Punnett karesi bu ayrılmanın tüm olasılıklı sonuçlarını gösterir; Mendel'in 3:1 oranı buradan çıkar. Ebeveynleri değiştir ve oranı kendin tahmin et, sonra kontrol et.</p></div>`;
+  const g = $('#grid');
+  const draw = () => {
+    const a = $('#pa').value, b = $('#pb').value;
+    const ga = [a[0], a[1]], gb = [b[0], b[1]];
+    let dom = 0; let html = `<div class="h"></div><div class="h">${gb[0]}</div><div class="h">${gb[1]}</div>`;
+    for (const x of ga){ html += `<div class="h">${x}</div>`;
+      for (const y of gb){ const geno = (x<=y ? x+y : y+x); const isD = geno.includes('M'); if (isD) dom++;
+        html += `<div class="${isD?'dom':'rec'}">${geno}<br><small>${isD?'sarı-düz':'yeşil-buruşuk'}</small></div>`; } }
+    g.innerHTML = html;
+    $('#pratio').textContent = `Fenotip oranı: ${dom}:${4-dom} (sarı-düz : yeşil-buruşuk)${dom===3&&4-dom===1?' — 🎯 Mendel\'in meşhur 3:1 oranı!':''}`;
+  };
+  $('#pa').onchange = draw; $('#pb').onchange = draw; draw();
+}
+
+/* ---------- chapter motif + background ---------- */
+function motif(kind){
+  const cv = $('#chmotif'); if (!cv) return;
+  const cx = cv.getContext('2d'); let t = 0;
+  const cols = {life:'#1c7c54',molecules:'#b7791f',cell:'#33608c',transport:'#33608c',tree:'#1c7c54',divide:'#b4405b',genes:'#b4405b',eco:'#1c7c54'};
+  function tick(){
+    if (!document.body.contains(cv) || !location.hash.startsWith('#/ch/')) return;
+    t += 0.015; cx.clearRect(0,0,220,220); cx.globalAlpha = .5;
+    for (let i=0;i<7;i++){ const r = 22+i*11, a = t*(i%2?1:-1)*0.5 + i;
+      cx.strokeStyle = cols[kind]; cx.lineWidth = 1.4; cx.beginPath();
+      cx.arc(110+Math.cos(a)*6, 110+Math.sin(a)*6, r, a, a+4.6); cx.stroke(); }
+    cx.globalAlpha = 1; requestAnimationFrame(tick);
+  }
+  tick();
+}
+(function bg(){
+  const cv = $('#bg-canvas'); const cx = cv.getContext('2d');
+  const fit = () => { cv.width = innerWidth; cv.height = innerHeight; };
+  fit(); addEventListener('resize', fit);
+  const cells = Array.from({length: 26}, () => ({x:Math.random()*innerWidth, y:Math.random()*innerHeight, r:8+Math.random()*26, vx:(Math.random()-.5)*.22, vy:(Math.random()-.5)*.22, h:['#1c7c54','#33608c','#b4405b'][Math.floor(Math.random()*3)]}));
+  (function loop(){
+    cx.clearRect(0,0,cv.width,cv.height);
+    for (const c of cells){ c.x+=c.vx; c.y+=c.vy;
+      if(c.x<-40)c.x=cv.width+40; if(c.x>cv.width+40)c.x=-40; if(c.y<-40)c.y=cv.height+40; if(c.y>cv.height+40)c.y=-40;
+      cx.globalAlpha=.09; cx.fillStyle=c.h; cx.beginPath(); cx.arc(c.x,c.y,c.r,0,7); cx.fill();
+      cx.globalAlpha=.16; cx.strokeStyle=c.h; cx.beginPath(); cx.arc(c.x,c.y,c.r*.45,0,7); cx.stroke(); }
+    cx.globalAlpha=1; requestAnimationFrame(loop);
+  })();
+})();
+
+/* ---------- boot ---------- */
+applyLang(); render();
