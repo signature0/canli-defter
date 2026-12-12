@@ -51,7 +51,7 @@ function toolbar(extra=[]){
   $$('#toolbar [data-lang]').forEach(b => b.onclick = () => { store.set('lang', b.dataset.lang); applyLang(); toolbar(); const v=currentView; render(); });
   $$('#toolbar a').forEach(a => {}); // hash links native
 }
-const langMode = () => store.get('lang', 'both');
+const langMode = () => store.get('lang', 'tr'); // research: L2 vocab — L1 exam language first, L2 on-demand scaffold (Webb & Chang 2015)
 function applyLang(){ document.body.dataset.lang = langMode(); }
 
 /* ---------- reveal on scroll ---------- */
@@ -96,8 +96,11 @@ function viewHome(){
       <div class="stat"><b>${due}</b><span>bugünkü tekrar (bilimsel aralıklı)</span></div>
       <div class="stat"><b>${errs().length}</b><span>hata defterinde</span></div>
       <div class="stat"><b>${ALLQ.length}</b><span>çözümlü soru + çıkarım merceği</span></div>
+      <div class="stat"><b>${masteryPct()}%</b><span>öğrenme gücü (tekrar takvimi gücü — okuma değil, hatırlama)</span></div>
     </div>
-    <p style="margin-top:16px"><a class="btn pri" href="#/ch/${nextChapter()}">Devam et → Bölüm ${nextChapter()}</a></p>
+    <p style="margin-top:16px"><a class="btn pri" href="#/ch/${nextChapter()}">Devam et → Bölüm ${nextChapter()}</a>
+      <button class="btn ghost" id="exportBtn" title="JSON export — verilerini yedekle">💾 Yedek al</button>
+      <button class="btn ghost" id="importBtn">↺ Yükle</button><input type="file" id="importFile" accept=".json" hidden></p>
   </section>
   <div class="map">${B.chapters.map((c,i)=>{
     const total = c.pages.length, dn = c.pages.filter(p=>s[c.n+':'+p.page]).length;
@@ -117,7 +120,16 @@ function viewHome(){
     <div class="row"><a class="btn" href="#/lab/osmos">💧 Osmoz simülasyonu</a><a class="btn" href="#/lab/mitosis">➗ Mitoz aşamaları</a><a class="btn" href="#/lab/punnett">🧬 Punnett karesi</a></div>
   </section>`;
   toolbar();
+  $('#exportBtn')?.addEventListener('click', () => {
+    const data = {}; for (let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if (k.startsWith('cd.')) data[k] = localStorage.getItem(k); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
+    a.download = 'canli-defter-yedek-' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+  });
+  $('#importBtn')?.addEventListener('click', () => $('#importFile').click());
+  $('#importFile')?.addEventListener('change', e => { const f = e.target.files[0]; if(!f) return;
+    f.text().then(t => { const d = JSON.parse(t); Object.entries(d).forEach(([k,v]) => localStorage.setItem(k,v)); render(); }); });
 }
+function masteryPct(){ const L = leitner(); let s = 0; ALLQ.forEach(q => { s += Math.min(1, ((L[q.id]?.box)||0) / 3); }); return Math.round(100 * s / ALLQ.length); }
 function nextChapter(){ const s = seen(); const c = B.chapters.find(c=>c.pages.some(p=>!s[c.n+':'+p.page])); return c?c.n:1; }
 
 /* ---------- chapter reader ---------- */
