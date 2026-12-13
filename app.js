@@ -1,6 +1,7 @@
 /* Canlı Defter — app logic: router, reader, retrieval practice, Leitner, labs */
 'use strict';
 const $ = (s, el=document) => el.querySelector(s);
+const L = (tr, en) => langMode()==='en' ? en : tr;
 const $$ = (s, el=document) => [...el.querySelectorAll(s)];
 const store = {
   get(k, d){ try{ return JSON.parse(localStorage.getItem('cd.'+k)) ?? d }catch{ return d } },
@@ -89,19 +90,19 @@ function viewHome(){
   const due = dueList().length;
   app.innerHTML = `
   <section class="hero">
-    <div class="kicker">TYT Biyoloji · ${new Date().getFullYear()+'–'+(new Date().getFullYear()+1)} · Malek Aldrea</div>
-    <h1>Okuma değil, <em>hatırlama</em> defteri</h1>
-    <p>Kitabın 8 bölümü, <b>kanıtlanmış öğrenme bilimi</b> ile yeniden düzenlendi: parçalı okuma, aktif hatırlama, aralıklı tekrar ve hata takibi. Türkçe soru dilini korur, İngilizce desteği tek dokunuşta açar.</p>
+    <div class="kicker">TYT Biology · ${new Date().getFullYear()+'–'+(new Date().getFullYear()+1)} · Malek Aldrea</div>
+    <h1>${L('Okuma değil, <em>hatırlama</em> defteri', 'Not a reading log — a <em>remembering</em> system')}</h1>
+    <p>${L('Kitabın 8 bölümü, <b>kanıtlanmış öğrenme bilimi</b> ile yeniden düzenlendi: parçalı okuma, aktif hatırlama, aralıklı tekrar ve hata takibi. Türkçe soru dilini korur, İngilizce desteği tek dokunuşta açar.', 'All 8 chapters rebuilt on <b>evidence-based learning science</b>: chunked reading, active recall, spaced repetition and error tracking. Turkish keeps the exam language; English is one tap away.')}</p>
     <div class="stats">
-      <div class="stat"><b>${Math.round(100*seenCount/totalPages)}%</b><span>okunan sayfa (${seenCount}/${totalPages})</span></div>
-      <div class="stat"><b>${due}</b><span>bugünkü tekrar (bilimsel aralıklı)</span></div>
-      <div class="stat"><b>${errs().length}</b><span>hata defterinde</span></div>
-      <div class="stat"><b>${ALLQ.length}</b><span>çözümlü soru + çıkarım merceği</span></div>
-      <div class="stat"><b>${masteryPct()}%</b><span>öğrenme gücü (tekrar takvimi gücü — okuma değil, hatırlama)</span></div>
+      <div class="stat"><b>${Math.round(100*seenCount/totalPages)}%</b><span>${L(`okunan sayfa (${seenCount}/${totalPages})`, `pages read (${seenCount}/${totalPages})`)}</span></div>
+      <div class="stat"><b>${due}</b><span>${L('bugünkü tekrar (bilimsel aralıklı)', 'due today (spaced repetition)')}</span></div>
+      <div class="stat"><b>${errs().length}</b><span>${L('hata defterinde', 'in your error log')}</span></div>
+      <div class="stat"><b>${ALLQ.length}</b><span>${L('çözümlü soru + çıkarım merceği', 'worked questions + inference lens')}</span></div>
+      <div class="stat"><b>${masteryPct()}%</b><span>${L('öğrenme gücü (tekrar takvimi gücü — okuma değil, hatırlama)', 'mastery (recall-schedule strength — remembering, not reading)')}</span></div>
     </div>
-    <p style="margin-top:16px"><a class="btn pri" href="#/ch/${nextChapter()}">Devam et → Bölüm ${nextChapter()}</a>
-      <button class="btn ghost" id="exportBtn" title="JSON export — verilerini yedekle">💾 Yedek al</button>
-      <button class="btn ghost" id="importBtn">↺ Yükle</button><input type="file" id="importFile" accept=".json" hidden></p>
+    <p style="margin-top:16px"><a class="btn pri" href="#/ch/${nextChapter()}">${L('Devam et → Bölüm', 'Continue → Chapter')} ${nextChapter()}</a>
+      <button class="btn ghost" id="exportBtn" title="JSON export — verilerini yedekle">💾 ${L('Yedek al','Backup')}</button>
+      <button class="btn ghost" id="importBtn">↺ ${L('Yükle','Load')}</button><input type="file" id="importFile" accept=".json" hidden></p>
   </section>
   <div class="map">${B.chapters.map((c,i)=>{
     const total = c.pages.length, dn = c.pages.filter(p=>s[c.n+':'+p.page]).length;
@@ -112,13 +113,13 @@ function viewHome(){
       <span class="num">${String(c.n).padStart(2,'0')}</span>
       <div class="glyph">${{life:'🌱',molecules:'⚗️',cell:'🔬',transport:'💧',tree:'🌳',divide:'➗',genes:'🧬',eco:'🌍'}[c.icon]}</div>
       <h3>${c.tr}</h3><div class="en">${c.en}</div>
-      <div class="meta"><div class="progbar"><i style="width:${pct}%"></i></div><span>${pct}% · ${c.questions.length} soru</span></div>
+      <div class="meta"><div class="progbar"><i style="width:${pct}%"></i></div><span>${pct}% · ${c.questions.length} ${L('soru','questions')}</span></div>
     </a>`;}).join('')}
   </div>
   <section class="lab" style="margin-top:26px">
-    <h3>🧪 Laboratuvarlar — animate edilmiş kavramlar</h3>
-    <p class="sub">Çift-kodlama (dual coding): kavramı hem kelimeden hem hareketli görüntüden kodla. Animasyon süs değil, nedeni gösterir.</p>
-    <div class="row"><a class="btn" href="#/lab/osmos">💧 Osmoz simülasyonu</a><a class="btn" href="#/lab/mitosis">➗ Mitoz aşamaları</a><a class="btn" href="#/lab/punnett">🧬 Punnett karesi</a></div>
+    <h3>🧪 ${L('Laboratuvarlar — animate edilmiş kavramlar','Labs — animated concepts')}</h3>
+    <p class="sub">${L('Çift-kodlama (dual coding): kavramı hem kelimeden hem hareketli görüntüden kodla. Animasyon süs değil, nedeni gösterir.','Dual coding: encode every concept as words AND motion. The animation is not decoration — it shows the cause.')}</p>
+    <div class="row"><a class="btn" href="#/lab/osmos">💧 ${L('Osmoz simülasyonu','Osmosis simulation')}</a><a class="btn" href="#/lab/mitosis">➗ ${L('Mitoz aşamaları','Mitosis phases')}</a><a class="btn" href="#/lab/punnett">🧬 ${L('Punnett karesi','Punnett square')}</a></div>
   </section>`;
   toolbar();
   $('#exportBtn')?.addEventListener('click', () => {
@@ -143,14 +144,14 @@ function viewChapter(n){
   const body = (page.items||[]).map(it => blockHTML(it)).join('');
   app.innerHTML = `
     <div class="chhead"><canvas id="chmotif" width="220" height="220"></canvas>
-      <div class="supp-flag">${page.supp?'Konu Eki / Topic Supplement':`Sayfa ${String(page.page).padStart(3,'0')}`}</div>
+      <div class="supp-flag">${page.supp?L('Konu Eki','Supplement'):L('Sayfa','Page')+' '+String(page.page).padStart(3,'0')}</div>
       <h2>${String(c.n).padStart(2,'0')} · ${langMode()==='en' ? esc(c.en) : esc(c.tr)}</h2><p class="en">${langMode()==='en' ? esc(c.tr) : esc(c.en)}</p>
       <div class="pager">
         <div class="dots" title="Sayfalar">${c.pages.map((p,i)=>`<i class="${s[c.n+':'+p.page]?'seen':''} ${i===idx?'cur':''}" data-pg="${i}"></i>`).join('')}</div>
         <div style="display:flex;gap:8px">
-          ${c.questions.length?`<a class="btn ghost" href="#/ch/${n}#qs">❓ Bu bölümün soruları</a>`:''}
+          ${c.questions.length?`<a class="btn ghost" href="#/ch/${n}#qs">❓ ${L('Bu bölümün soruları','This chapter\'s questions')}</a>`:''}
           <button class="btn ghost" id="prevP" ${idx===0?'disabled style=opacity:.4':''}>←</button>
-          <button class="btn pri" id="nextP">${idx===c.pages.length-1?'Bölüm bitti ✓':'Sonraki →'}</button>
+          <button class="btn pri" id="nextP">${idx===c.pages.length-1?L('Bölüm bitti ✓','Chapter done ✓'):L('Sonraki →','Next →')}</button>
         </div>
       </div>
     </div>
@@ -203,15 +204,15 @@ function qcardHTML(q){
   if (!q) return '';
   const opts = (q.options && q.options.length>=4) ? q.options : null;
   return `<div class="qwrap"><div class="qcard" data-qid="${q.id}">
-    <div class="src">❓ Çözümlü soru · Sayfa ${q.page} · önce KENDİN cevapla — denemeden önce hatırlamak, okumaktan 2× güçlü iz bırakır</div>
+    <div class="src">❓ ${L('Çözümlü soru','Worked question')} · ${L('Sayfa','Page')} ${q.page} · ${L('önce KENDİN cevapla — denemeden önce hatırlamak, okumaktan 2× güçlü iz bırakır','answer it YOURSELF first — recall leaves a 2× stronger trace than re-reading')}</div>
     ${stemHTML(q)}
     ${opts ? opts.map(o=>{ const L = langMode()==='en' && o.en ? o.en : o.tr; return `<button class="opt" data-i="${o.l}">${o.l}) ${esc(L)}</button>`; }).join('')
-      : `<button class="btn pri reveal-answer">◉ Cevabımı düşündüm — göster</button>`}
-    <div class="reveal why"><h4>Çözüm mantığı / Reasoning</h4><p>${esc(langMode()==='en' && q.reason_en ? q.reason_en : (q.reason_tr||'—'))}</p></div>
-    <div class="reveal"><div class="takeaway"><b>CEVAP: ${q.answer||'—'}</b>${q.takeaway?` · 💡 ${esc(q.takeaway)}`:''}</div></div>
-    <div class="reveal selfprompt">✍️ Neden bu cevap? Kendi cümlenle tek satır yaz (kendi kendine açıklama = en ucuz hafıza hilesi):<textarea data-note></textarea></div>
-    <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">Ne kadar emindin?</span>
-      <button class="btn" data-conf="0">🤔 Tahmin</button><button class="btn" data-conf="1">🙂 Eminim</button><button class="btn" data-conf="2">😎 Çok emin</button></div>
+      : `<button class="btn pri reveal-answer">◉ ${L('Cevabımı düşündüm — göster','I\'ve answered — show me')}</button>`}
+    <div class="reveal why"><h4>${L('Çözüm mantığı','Reasoning')}</h4><p>${esc(langMode()==='en' && q.reason_en ? q.reason_en : (q.reason_tr||'—'))}</p></div>
+    <div class="reveal"><div class="takeaway"><b>${L('CEVAP','ANSWER')}: ${q.answer||'—'}</b>${q.takeaway?` · 💡 ${esc(q.takeaway)}`:''}</div></div>
+    <div class="reveal selfprompt">${L('✍️ Neden bu cevap? Kendi cümlenle tek satır yaz (kendi kendine açıklama = en ucuz hafıza hilesi):','✍️ Why this answer? One sentence in your own words (self-explanation = the cheapest memory hack):')}<textarea data-note></textarea></div>
+    <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">${L('Ne kadar emindin?','How sure were you?')}</span>
+      <button class="btn" data-conf="0">🤔 ${L('Tahmin','Guess')}</button><button class="btn" data-conf="1">🙂 ${L('Eminim','Sure')}</button><button class="btn" data-conf="2">😎 ${L('Çok emin','Very sure')}</button></div>
   </div></div>`;
 }
 function bindQcards(){
@@ -231,7 +232,7 @@ function bindQcards(){
       const ok = chosen ? chosen===q.answer : true;
       schedule(q.id, ok, +b.dataset.conf);
       $$('.conf', card).forEach(c=>c.style.opacity=.45); b.style.opacity=1;
-      b.insertAdjacentHTML('afterend','<span style="font-size:12.5px;color:var(--green)">✓ Takvime alındı</span>');
+      b.insertAdjacentHTML('afterend','<span style="font-size:12.5px;color:var(--green)">✓ '+(langMode()==='en'?'Scheduled':'Takvime alındı')+'</span>');
     });
   });
 }
@@ -239,22 +240,22 @@ function bindQcards(){
 /* ---------- flashcards (Leitner recall) ---------- */
 function viewCards(){
   const due = dueList();
-  app.innerHTML = `<section class="hero"><div class="kicker">Aralıklı tekrar / spaced repetition</div>
-    <h1>${due.length?`Bugün <em>${due.length}</em> kart`:'Tekrar yok 🎉'}</h1>
-    <p>Bilimsel aralıklar: bugün hatırladığın bilgi 1→2→4→9→30 gün sonra tekrar sorulur. Zor kartlar erkene döner.</p></section>
-    <div id="cardslot">${due.length ? cardHTML(due[0], due.length) : `<p style="text-align:center"><a class="btn pri" href="#/">Kitaba dön</a></p>`}</div>`;
+  app.innerHTML = `<section class="hero"><div class="kicker">${L('Aralıklı tekrar / spaced repetition','Spaced repetition')}</div>
+    <h1>${due.length?`${L('Bugün','Due today')} <em>${due.length}</em> ${L('kart','cards')}`:L('Tekrar yok 🎉','Nothing due 🎉')}</h1>
+    <p>${L('Bilimsel aralıklar: bugün hatırladığın bilgi 1→2→4→9→30 gün sonra tekrar sorulur. Zor kartlar erkene döner.','Evidence-based intervals: what you recall today returns in 1→2→4→9→30 days. Hard cards come back sooner.')}</p></section>
+    <div id="cardslot">${due.length ? cardHTML(due[0], due.length) : `<p style="text-align:center"><a class="btn pri" href="#/">${L('Kitaba dön','Back to the book')}</a></p>`}</div>`;
   bindCardCycle(due);
   toolbar();
 }
 function cardHTML(q, left){
   return `<div class="qwrap"><div class="qcard" data-qid="${q.id}">
-    <div class="src">🃏 Hatırlama kartı · Bölüm ${q.ch} · Sayfa ${q.page} · ${left} kaldı${left>1?' — önce hatırlamaya ÇALIŞ':''}</div>
+    <div class="src">🃏 ${L('Hatırlama kartı','Recall card')} · ${L('Bölüm','Chapter')} ${q.ch} · ${L('Sayfa','Page')} ${q.page} · ${left} ${L('kaldı','left')}${left>1?` — ${L('önce hatırlamaya ÇALIŞ','try to recall FIRST')}`:''}</div>
     ${stemHTML(q)}
-    <button class="btn pri reveal-answer" style="margin-top:8px">Cevabı aç</button>
-    <div class="reveal why"><h4>Cevap ${q.answer||''}</h4><p>${esc(q.reason_tr || q.stem_en || '')}</p>
+    <button class="btn pri reveal-answer" style="margin-top:8px">${L('Cevabı aç','Reveal answer')}</button>
+    <div class="reveal why"><h4>${L('Cevap','Answer')} ${q.answer||''}</h4><p>${esc(q.reason_tr || q.stem_en || '')}</p>
       ${q.takeaway?`<div class="takeaway">💡 ${esc(q.takeaway)}</div>`:''}</div>
     <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">Nasıl geçti?</span>
-      <button class="btn" data-conf="-1">😵 Zordu</button><button class="btn" data-conf="0">🙂 İyiydi</button><button class="btn" data-conf="1">😎 Kolaydı</button></div>
+      <button class="btn" data-conf="-1">😵 ${L('Zordu','Hard')}</button><button class="btn" data-conf="0">🙂 ${L('İyiydi','Okay')}</button><button class="btn" data-conf="1">😎 ${L('Kolaydı','Easy')}</button></div>
   </div></div>`;
 }
 function bindCardCycle(due){
@@ -283,13 +284,13 @@ function viewExam(){
   const set = store.get('exam', null) || pickExam();
   store.set('exam', set);
   let n = 0, score = 0, answers = [];
-  app.innerHTML = `<section class="hero"><div class="kicker">Deneme / mixed exam</div><h1>Karışık <em>deneme</em></h1>
-    <p>Bölümler karışık gelir — interleaving, sınav günündeymiş gibi hangi bilgiyi çağıracağını da sana seçtirir.</p></section><div id="examslot"></div>`;
+  app.innerHTML = `<section class="hero"><div class="kicker">${L('Deneme / mixed exam','Mixed exam')}</div><h1>${L('Karışık <em>deneme</em>','Mixed <em>exam</em>')}</h1>
+    <p>${L('Bölümler karışık gelir — interleaving, sınav günündeymiş gibi hangi bilgiyi çağıracağını da sana seçtirir.','Chapters arrive shuffled — interleaving forces you to choose which knowledge to call on, like exam day.')}</p></section><div id="examslot"></div>`;
   const slot = $('#examslot');
   const draw = () => {
     if (n >= set.length){
-      slot.innerHTML = `<section class="hero"><h1>${score}/${set.length}</h1><p>${score/set.length>=.7?'TYT standardında gidiyorsun 💪':'Hatalar deftere düştü — oralardan başla.'}</p>
-        <p><a class="btn pri" href="#/errors">Hataları incele →</a> <button class="btn" id="again">Yeni set</button></p></section>`;
+      slot.innerHTML = `<section class="hero"><h1>${score}/${set.length}</h1><p>${score/set.length>=.7?L('TYT standardında gidiyorsun 💪','On TYT standard 💪'):L('Hatalar deftere düştü — oralardan başla.','Misses went to your error log — start there.')}</p>
+        <p><a class="btn pri" href="#/errors">${L('Hataları incele →','Review errors →')}</a> <button class="btn" id="again">${L('Yeni set','New set')}</button></p></section>`;
       $('#again').onclick = () => { store.set('exam', pickExam()); render(); };
       return;
     }
@@ -309,14 +310,14 @@ function pickExam(){ const pool=[...ALLQ].sort(()=>Math.random()-.5).slice(0,10)
 /* ---------- error log ---------- */
 function viewErrors(){
   const l = errs();
-  app.innerHTML = `<section class="hero"><div class="kicker">Hata defteri / error log</div><h1>Hataların <em>en iyi öğretmenin</em></h1>
-    <p>Kitabın sonundaki defterin dijitali: yanlışlarını burada topla, kartlara karışsın.</p></section>
+  app.innerHTML = `<section class="hero"><div class="kicker">${L('Hata defteri / error log','Error log')}</div><h1>${L('Hataların <em>en iyi öğretmenin</em>','Your mistakes are the <em>best teachers</em>')}</h1>
+    <p>${L('Kitabın sonundaki defterin dijitali: yanlışlarını burada topla, kartlara karışsın.','The book\'s end-matter notebook, digitized: your misses gather here and feed the cards.')}</p></section>
     <div class="qwrap">${l.length ? l.map(e=>{ const q = ALLQ.find(x=>x.id===e.id);
-      return `<div class="qcard" style="opacity:.95"><div class="src">Bölüm ${e.ch} · Sayfa ${e.page} · ${new Date(e.when).toLocaleDateString('tr')}</div>
+      return `<div class="qcard" style="opacity:.95"><div class="src">${L('Bölüm','Chapter')} ${e.ch} · ${L('Sayfa','Page')} ${e.page} · ${new Date(e.when).toLocaleDateString('tr')}</div>
       <p class="stem">${esc((e.stem||'').slice(0,240))}</p>${q?`<p style="font-size:14px;color:var(--ink-soft)"><b>${q.answer}</b> · ${esc(q.reason_tr||'')}</p>`:''}</div>`;}).join('')
-      : '<p style="text-align:center;color:var(--ink-soft)">Henüz hata yok. Soru çözünce dolacak.</p>'}
+      : `<p style="text-align:center;color:var(--ink-soft)">${L('Henüz hata yok. Soru çözünce dolacak.','No errors yet. Solve questions and they will appear.')}</p>`}
     </div>
-    ${l.length?'<p style="margin-top:18px"><button class="btn ghost" id="wipe">Defteri temizle</button></p>':''}`;
+    ${l.length?`<p style="margin-top:18px"><button class="btn ghost" id="wipe">${L('Defteri temizle','Clear log')}</button></p>`:''}`;
   $('#wipe')?.addEventListener('click', ()=>{ store.set('errors', []); render(); });
   toolbar();
 }
@@ -324,7 +325,7 @@ function viewErrors(){
 /* ---------- labs ---------- */
 function viewLab(){
   const kind = location.hash.split('/')[2];
-  app.innerHTML = `<section class="hero"><div class="kicker">Laboratuvar</div><h1 id="labtitle"></h1></section><div id="labslot"></div><p style="margin-top:14px"><a class="btn ghost" href="#/">← Haritaya dön</a></p>`;
+  app.innerHTML = `<section class="hero"><div class="kicker">Laboratuvar</div><h1 id="labtitle"></h1></section><div id="labslot"></div><p style="margin-top:14px"><a class="btn ghost" href="#/">← ${L('Haritaya dön','Back to map')}</a></p>`;
   if (kind==='osmos') labOsmos(); else if (kind==='mitosis') labMitosis(); else if (kind==='punnett') labPunnett();
   toolbar();
 }
