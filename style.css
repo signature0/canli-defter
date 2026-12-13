@@ -130,3 +130,54 @@ body[data-lang="en"] .enmirror.trmirror{border-left-color:var(--amber)}
 .punnett .dom{background:var(--green-soft)}.punnett .rec{background:var(--rose-soft)}
 select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:7px 12px;font-size:13.5px}
 @media (max-width:640px){.qcard{padding:15px}.hero{padding-top:26px}.chhead canvas{display:none}}
+
+/* ---------- footer (created with love) ---------- */
+.foot-line{font-size:14px;color:var(--ink-soft);letter-spacing:.02em}
+.foot-heart{display:inline-block;animation:heartBeat 1.6s ease-in-out infinite;transform-origin:center;font-size:15px}
+@keyframes heartBeat{0%,100%{transform:scale(1)}12%{transform:scale(1.25)}24%{transform:scale(1)}36%{transform:scale(1.18)}48%{transform:scale(1)}}
+.foot-link{color:var(--green);text-decoration:none;font-weight:700;position:relative}
+.foot-link::after{content:"";position:absolute;left:0;right:100%;bottom:-2px;height:2px;background:linear-gradient(90deg,var(--green),var(--blue));transition:right .25s ease;border-radius:2px}
+.foot-link:hover::after,.foot-link:focus-visible::after{right:0}
+.foot-sub{font-size:11px;color:var(--ink-faint);margin-top:5px;letter-spacing:.14em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){.foot-heart{animation:none}}
+
+/* ---------- about page ---------- */
+.ab{max-width:680px;margin:0 auto}
+.ab-kicker{text-align:center;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--green);font-weight:700;margin-bottom:18px}
+.ab-photo-wrap{position:relative;width:min(320px,78vw);margin:0 auto 22px;border-radius:var(--r-lg);perspective:700px}
+.ab-photo{display:block;width:100%;border-radius:var(--r-lg);box-shadow:var(--shadow);transition:transform .25s cubic-bezier(.2,.8,.3,1);will-change:transform}
+.ab-glow{position:absolute;inset:-14px;border-radius:26px;background:conic-gradient(from 0deg,var(--green),var(--blue),var(--rose),var(--amber),var(--green));filter:blur(34px);opacity:.22;z-index:-1;animation:glowSpin 9s linear infinite}
+@keyframes glowSpin{to{filter:blur(34px) hue-rotate(360deg)}}
+.ab-name{text-align:center;font-family:var(--serif);font-size:clamp(30px,6vw,42px);margin:6px 0 2px}
+.ab-name-link{color:inherit;text-decoration:none;border-bottom:2px dotted var(--green)}
+.ab-role{text-align:center;color:var(--ink-soft);font-size:15px;margin-bottom:4px}
+.ab-ar{display:block;font-size:17px;color:var(--green);margin-top:2px}
+.ab-quote{max-width:520px;margin:20px auto;padding:0 16px;text-align:center;font-family:var(--serif);font-style:italic;font-size:17px;color:var(--ink);position:relative}
+.ab-quote::before,.ab-quote::after{content:"";position:absolute;top:50%;width:36px;height:1px;background:var(--line)}
+.ab-quote::before{left:-8px}.ab-quote::after{right:-8px}
+.ab-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:26px 0}
+.ab-stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px 10px;text-align:center;box-shadow:var(--shadow);transition:transform .2s ease,border-color .2s}
+.ab-stat:hover{transform:translateY(-3px);border-color:var(--green)}
+.ab-stat b{display:block;font-size:clamp(22px,4.5vw,28px);background:linear-gradient(100deg,var(--green),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ab-stat span{font-size:12px;color:var(--ink-soft)}
+.ab-copy{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:var(--r-md);padding:20px 22px;margin:8px 0 26px;box-shadow:var(--shadow)}
+.ab-copy p{margin:0 0 12px}.ab-copy p:last-child{margin-bottom:0}
+.ab-groups{display:grid;gap:14px;margin-bottom:26px}
+.ab-poster{margin:6px auto 26px;max-width:520px;border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line)}
+.ab-poster img{display:block;width:100%;transition:transform .5s cubic-bezier(.2,.8,.3,1),filter .3s}
+.ab-poster:hover img{transform:scale(1.025)}
+.ab-group{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:16px 18px;box-shadow:var(--shadow)}
+.ab-group h3{margin:0 0 10px;font-size:15px}
+.ab-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ab-chip{font-size:13px;padding:5px 12px;border-radius:99px;background:var(--green-soft);color:var(--green);border:1px solid color-mix(in srgb,var(--green) 25%,transparent);animation:chipIn .4s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes chipIn{from{opacity:0;transform:translateY(6px) scale(.92)}to{opacity:1;transform:none}}
+.ab-chip:hover{transform:translateY(-2px) scale(1.04);transition:transform .15s}
+.ab-contact{text-align:center;background:var(--card);border:1px dashed var(--line);border-radius:var(--r-lg);padding:20px;margin-bottom:26px}
+.ab-contact h3{margin:0 0 12px}
+.ab-contact-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.ab-ct{font-size:14px;padding:8px 16px;border-radius:99px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-decoration:none;transition:transform .15s,border-color .2s}
+.ab-ct:hover{transform:translateY(-2px);border-color:var(--blue)}
+.ab-ct[data-placeholder]{opacity:.75;border-style:dashed}
+.ab-ct-note{font-size:12px;color:var(--ink-faint);margin:12px 0 2px}
+.ab-langs{font-size:14px;color:var(--blue);letter-spacing:.12em;margin:4px 0 14px}
+@media (prefers-reduced-motion:reduce){.ab-glow{animation:none}.ab-chip{animation:none}.ab-photo{transition:none}}

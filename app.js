@@ -49,6 +49,7 @@ function toolbar(extra=[]){
     <a class="btn ghost" href="#/cards">🃏 ${due?`<span class="badge">${due}</span>`:(en?'Review':'Tekrar')}</a>
     <a class="btn ghost" href="#/quiz">🎓 ${en?'Exam':'Deneme'}</a>
     <a class="btn ghost" href="#/errors">${en?'Error log':'Hata Defteri'}${errs().length?` <span class="badge">${errs().length}</span>`:''}</a>
+    <a class="btn ghost" href="#/about">👤 ${en?'About':'Hakkında'}</a>
     ...${''}${''}`.replace('...','');
   $$('#toolbar [data-lang]').forEach(b => b.onclick = () => { store.set('lang', b.dataset.lang); applyLang(); toolbar(); const v=currentView; render(); });
   $$('#toolbar a').forEach(a => {}); // hash links native
@@ -73,6 +74,7 @@ function render(){
   currentView = location.hash || '#/';
   const m = /^#\/ch\/(\d+)/.exec(currentView);
   if (currentView.startsWith('#/cards')) viewCards();
+  else if (currentView.startsWith('#/about')) viewAbout();
   else if (currentView.startsWith('#/quiz')) viewExam();
   else if (currentView.startsWith('#/errors')) viewErrors();
   else if (currentView.startsWith('#/lab/')) viewLab();
@@ -458,6 +460,93 @@ function motif(kind){
     cx.globalAlpha=1; requestAnimationFrame(loop);
   })();
 })();
+
+/* ---------- about (Hakkında / About Me) ---------- */
+function viewAbout(){
+  app.innerHTML = `
+  <section class="ab">
+    <div class="ab-kicker">${L('Hakkında', 'About me')}</div>
+    <div class="ab-photo-wrap" id="abPhoto">
+      <img class="ab-photo" src="assets/malek-collage.jpg" alt="Malek Aldrea — photo collage" loading="lazy">
+      <div class="ab-glow" aria-hidden="true"></div>
+    </div>
+    <h1 class="ab-name">Malek <a class="ab-name-link" href="#/about">Aldrea</a></h1>
+    <div class="ab-role">${L('Biyoloji Öğretmeni · Bilim Mentörü', 'Biology Teacher · Science Mentor')}
+      <span class="ab-ar" lang="ar">مالك الدرع</span></div>
+
+    <blockquote class="ab-quote">“${L(
+      'Bedenle disiplin. Zihinle berraklık. Öğretide amaç. Hayat boyunca etki.',
+      'Discipline in body. Clarity in mind. Purpose in teaching. Impact for life.')}”</blockquote>
+
+    <div class="ab-stats" id="abStats">
+      <div class="ab-stat"><b data-count="10" data-suffix="+">0</b><span>${L('yılluk öğretim', 'years of teaching')}</span></div>
+      <div class="ab-stat"><b data-count="1000" data-suffix="+">0</b><span>${L('mentorluk edilen öğrenci', 'students mentored')}</span></div>
+      <div class="ab-stat"><b data-count="500" data-suffix="+">0</b><span>${L('gerçekleştirilen lab', 'lab sessions conducted')}</span></div>
+      <div class="ab-stat"><b data-count="100" data-suffix="%">0</b><span>${L('bilim tutkusu', 'passion for science')}</span></div>
+    </div>
+
+    <div class="ab-copy">
+      <p>${L(
+        'Malek için biyoloji ezber değildir — bir hücrenin, bir ormanın, bir kalbin sabırla okunmasıdır. Sınıfa girdiği ilk gündeki heyecanı hâlâ aynı; ama terazisi hiç şaşmaz: <b>sakin bir sınıf, net sorular, kararlı bir hedef.</b> 10 yılı aşkın sürede 1000’den fazla öğrenciye şunu kanıtladı: doğru anlatılan hiçbir konu “zor” değildir.',
+        'For Malek, biology was never memorization — it is reading a cell, a forest, a heart — patiently. The spark of his first day of class still burns; but his balance never tips: <b>a calm classroom, precise questions, a determined goal.</b> In 10+ years he has proven it to 1000+ students: no topic is ever “hard” when it is taught right.')}
+      </p>
+      <p>${L(
+        'Onunla çalışmak bir ders değil, bir <b>antrenman</b>dır: ter, tekrar ve o “anladım!” anının ödüllendirdiği disiplin. İngilizce, Arapça ve Türkçe üç dilde; 9–12. sınıf ve TYT sahnesinde.',
+        'Working with him is not a lesson, it is <b>training</b>: sweat, repetition, and the reward of that “I get it!” moment. Teaching in English, Arabic and Turkish — Grades 9–12 and the TYT stage.')}
+      </p>
+    </div>
+
+    <div class="ab-poster" id="abPoster">
+      <img src="assets/malek-poster.jpg" alt="Malek Aldrea — biology teacher profile poster" loading="lazy">
+    </div>
+
+    <div class="ab-groups">
+      <div class="ab-group"><h3>🧬 ${L('Uzmanlık', 'Expertise')}</h3><div class="ab-chips">
+        ${L('İnsan Biyolojisi|Genetik|Ekoloji|Bilimsel Yöntem|Lab Teknikleri', 'Human Biology|Genetics|Ecology|Scientific Method|Lab Techniques').split('|').map(t=>`<span class="ab-chip">${t}</span>`).join('')}</div></div>
+      <div class="ab-group"><h3>💪 ${L('Güçlü Yönleri', 'Strengths')}</h3><div class="ab-chips">
+        ${L('Net Anlatım|Sınıf Liderliği|Müfredat Tasarımı|Öğrenci Motivasyonu', 'Clear Explanation|Classroom Leadership|Curriculum Design|Student Motivation').split('|').map(t=>`<span class="ab-chip">${t}</span>`).join('')}</div></div>
+      <div class="ab-group"><h3>🛠️ ${L('Araç & Yöntem', 'Tools & Methods')}</h3><div class="ab-chips">
+        ${L('Sunum|İnteraktif Quizler|Çalışma Yaprakları|Lab Etkinlikleri|Görsel Öğrenme', 'Presentations|Interactive Quizzes|Worksheets|Lab Activities|Visual Learning').split('|').map(t=>`<span class="ab-chip">${t}</span>`).join('')}</div></div>
+      <div class="ab-group"><h3>🎯 ${L('Odak Alanları', 'Focus Areas')}</h3><div class="ab-chips">
+        ${L('Hücre & Sistemler|Genetik & Evrim|İnsan Sağlığı|Çevre Biyolojisi', 'Cells & Systems|Genetics & Evolution|Human Health|Environmental Biology').split('|').map(t=>`<span class="ab-chip">${t}</span>`).join('')}</div></div>
+    </div>
+
+    <div class="ab-contact" id="abContact">
+      <h3>📮 ${L('İletişim', 'Contact')}</h3>
+      <div class="ab-contact-row">
+        <a class="ab-ct" href="tel:+900000000000" data-placeholder>📱 +90 000 000 00 00</a>
+        <a class="ab-ct" href="mailto:malek.aldrea@example.com" data-placeholder>✉️ malek.aldrea@example.com</a>
+        <a class="ab-ct" href="#" data-placeholder>📷 @malek.aldrea</a>
+      </div>
+      <p class="ab-ct-note">${L('Kişisel iletişim bilgileri yer tutucu — yakında güncellenecek.', 'Personal contact details are placeholders — updating soon.')}</p>
+      <p class="ab-langs">EN · العربية · TR</p>
+    </div>
+
+    <p style="text-align:center"><a class="btn pri" href="#/">← ${L('Deftere dön', 'Back to the notebook')}</a></p>
+  </section>`;
+  // micro-interactions: count-up stats on reveal
+  const nums = $$('#abStats b[data-count]');
+  const seenOnce = new WeakSet();
+  const cio = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting || seenOnce.has(e.target)) return;
+    seenOnce.add(e.target);
+    const el = e.target, to = +el.dataset.count, suf = el.dataset.suffix || '', t0 = performance.now(), dur = 1100;
+    (function tick(t){ const p = Math.min(1, (t - t0) / dur), v = Math.round(to * (1 - Math.pow(1 - p, 3)));
+      el.textContent = v + suf; if (p < 1) requestAnimationFrame(tick); })(t0);
+  }), { threshold: .4 });
+  nums.forEach(n => cio.observe(n));
+  // photo tilt
+  const wrap = $('#abPhoto'), img = $('.ab-photo', wrap);
+  if (matchMedia('(hover:hover)').matches && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    wrap.addEventListener('mousemove', ev => {
+      const r = wrap.getBoundingClientRect();
+      const x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5;
+      img.style.transform = `perspective(700px) rotateY(${x*7}deg) rotateX(${-y*7}deg) scale(1.02)`;
+    });
+    wrap.addEventListener('mouseleave', () => { img.style.transform = ''; });
+  }
+  $$('.ab-chip').forEach((c, i) => c.style.animationDelay = (i * 28) + 'ms');
+}
 
 /* ---------- boot ---------- */
 applyLang(); render();
