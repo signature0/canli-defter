@@ -496,8 +496,9 @@ function viewAbout(){
       </p>
     </div>
 
-    <div class="ab-poster" id="abPoster">
-      <img src="assets/malek-poster.jpg" alt="Malek Aldrea — biology teacher profile poster" loading="lazy">
+    <div class="ab-posters">
+      <div class="ab-poster"><img src="assets/malek-poster-1.jpg" alt="Malek Aldrea — profile poster: Discipline in body" loading="lazy"></div>
+      <div class="ab-poster"><img src="assets/malek-poster-2.jpg" alt="Malek Aldrea — profile poster: Calm in class" loading="lazy"></div>
     </div>
 
     <div class="ab-groups">
