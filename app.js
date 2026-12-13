@@ -35,18 +35,19 @@ const dueList = () => ALLQ.filter(q => { const e = leitner()[q.id]; return e && 
 const seen = () => store.get('seen', {});           // {"3:12": true} chapter:page
 const markSeen = (ch,pg) => { const s = seen(); s[ch+':'+pg]=true; store.set('seen', s); };
 const errs = () => store.get('errors', []);
-function logErr(q){ const l = errs(); if(!l.find(e=>e.id===q.id)){ l.unshift({id:q.id, ch:q.ch, page:q.page, when:Date.now(), stem:q.stem||q.raw.slice(0,140)}); store.set('errors', l.slice(0,200)); } }
+function logErr(q){ const l = errs(); if(!l.find(e=>e.id===q.id)){ l.unshift({id:q.id, ch:q.ch, page:q.page, when:Date.now(), stem:(q.stem_tr||q.stem_en||'').slice(0,140)}); store.set('errors', l.slice(0,200)); } }
 
 /* ---------- chrome ---------- */
 function toolbar(extra=[]){
   const due = dueList().length;
+  const en = langMode() === 'en';
   $('#toolbar').innerHTML = `
     <div class="seg" role="group" aria-label="Dil / language">
       ${['tr','both','en'].map(m=>`<button data-lang="${m}" class="${langMode()===m?'on':''}">${{tr:'TR',both:'TR+EN',en:'EN'}[m]}</button>`).join('')}
     </div>
-    <a class="btn ghost" href="#/cards">🃏 ${due?`<span class="badge">${due}</span>`:'Tekrar'}</a>
-    <a class="btn ghost" href="#/quiz">🎓 Deneme</a>
-    <a class="btn ghost" href="#/errors">Hata Defteri${errs().length?` <span class="badge">${errs().length}</span>`:''}</a>
+    <a class="btn ghost" href="#/cards">🃏 ${due?`<span class="badge">${due}</span>`:(en?'Review':'Tekrar')}</a>
+    <a class="btn ghost" href="#/quiz">🎓 ${en?'Exam':'Deneme'}</a>
+    <a class="btn ghost" href="#/errors">${en?'Error log':'Hata Defteri'}${errs().length?` <span class="badge">${errs().length}</span>`:''}</a>
     ...${''}${''}`.replace('...','');
   $$('#toolbar [data-lang]').forEach(b => b.onclick = () => { store.set('lang', b.dataset.lang); applyLang(); toolbar(); const v=currentView; render(); });
   $$('#toolbar a').forEach(a => {}); // hash links native
@@ -139,11 +140,11 @@ function viewChapter(n){
   idx = Math.max(0, Math.min(c.pages.length-1, idx));
   const page = c.pages[idx];
   const s = seen(); markSeen(n, page.page);
-  const body = page.blocks.map(b => blockHTML(b)).join('');
+  const body = (page.items||[]).map(it => blockHTML(it)).join('');
   app.innerHTML = `
     <div class="chhead"><canvas id="chmotif" width="220" height="220"></canvas>
       <div class="supp-flag">${page.supp?'Konu Eki / Topic Supplement':`Sayfa ${String(page.page).padStart(3,'0')}`}</div>
-      <h2>${String(c.n).padStart(2,'0')} · ${c.tr}</h2><p class="en">${c.en}</p>
+      <h2>${String(c.n).padStart(2,'0')} · ${langMode()==='en' ? esc(c.en) : esc(c.tr)}</h2><p class="en">${langMode()==='en' ? esc(c.tr) : esc(c.en)}</p>
       <div class="pager">
         <div class="dots" title="Sayfalar">${c.pages.map((p,i)=>`<i class="${s[c.n+':'+p.page]?'seen':''} ${i===idx?'cur':''}" data-pg="${i}"></i>`).join('')}</div>
         <div style="display:flex;gap:8px">
@@ -167,15 +168,24 @@ function viewChapter(n){
 function firstUnseen(c){ const s = seen(); const i = c.pages.findIndex(p=>!s[c.n+':'+p.page]); return i<0?0:i; }
 function pickQfor(c, idx){ const qs = ALLQ.filter(q => q.ch === c.n); return qs.length ? qs[idx % qs.length] : null; }
 
-function blockHTML(b){
-  if (/^[A-ZÇĞİÖŞÜ0-9 ,\.\-–—/•:()%]{6,70}$/.test(b) && b.includes(' ')) return `<div class="blk head">${esc(b)}</div>`;
-  const L = langOf(b);
-  if (L==='en' && langMode()!=='en') return `<div class="blk para en-block"><span class="en-only">${esc(b)}</span></div>`;
-  if (L==='tr') return `<div class="blk para tr-main">${esc(b)}</div>`;
-  // mixed TR+EN paragraph: split at likely EN sentence start
-  const sp = splitBilingual(b);
-  if (sp) return `<div class="blk para tr-main">${esc(sp.tr)}<span class="enmirror en-only">${esc(sp.en)}</span></div>`;
-  return `<div class="blk para">${esc(b)}</div>`;
+function blockHTML(it){
+  const mode = langMode();
+  if (it.t === 'h'){
+    const parts = (it.text||'').split(' / ');
+    return `<div class="blk head">${esc(mode==='en' && parts.length>1 ? parts.slice(-1)[0].trim() : it.text)}</div>`;
+  }
+  const tr = it.tr || '', en = it.en || '';
+  if (!tr && !en) return '';
+  if (!en) return `<div class="blk para${mode==='en'?' trdim':''}">${esc(tr)}</div>`;
+  if (!tr) return `<div class="blk para">${esc(en)}</div>`;
+  if (mode === 'en') return `<div class="blk para">${esc(en)}<span class="enmirror trmirror">${esc(tr)}</span></div>`;
+  return `<div class="blk para tr-main">${esc(tr)}<span class="enmirror">${esc(en)}</span></div>`;
+}
+/* stem of a question, respecting language mode (data is pre-aligned TR/EN) */
+function stemHTML(q){
+  const mode = langMode();
+  if (mode === 'en' && q.stem_en) return `<p class="stem">${esc(q.stem_en)}</p><p class="stem-en trmirror">${esc(q.stem_tr)}</p>`;
+  return `<p class="stem">${esc(q.stem_tr || q.stem_en || '')}</p>${q.stem_en && mode!=='tr' ? `<p class="stem-en">${esc(q.stem_en)}</p>` : ''}${q.stem_en && mode==='tr' ? `<p class="stem-en en-only">${esc(q.stem_en)}</p>` : ''}`;
 }
 function splitBilingual(b){
   // find a sentence start beginning with an EN function word
@@ -191,17 +201,14 @@ const esc = t => t.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','
 /* ---------- question card (retrieval + self-explanation) ---------- */
 function qcardHTML(q){
   if (!q) return '';
-  const sp = q.stem ? splitBilingual(q.stem) : null;
   const opts = (q.options && q.options.length>=4) ? q.options : null;
   return `<div class="qwrap"><div class="qcard" data-qid="${q.id}">
     <div class="src">❓ Çözümlü soru · Sayfa ${q.page} · önce KENDİN cevapla — denemeden önce hatırlamak, okumaktan 2× güçlü iz bırakır</div>
-    <p class="stem">${esc(sp?sp.tr:(q.stem||q.raw.slice(0,260)))}</p>
-    ${sp?`<p class="stem-en en-only">${esc(sp.en)}</p>`:''}
-    ${opts ? opts.map((o,i)=>`<button class="opt" data-i="${String.fromCharCode(65+i)}">${String.fromCharCode(65+i)}) ${esc(o)}</button>`).join('')
+    ${stemHTML(q)}
+    ${opts ? opts.map(o=>{ const L = langMode()==='en' && o.en ? o.en : o.tr; return `<button class="opt" data-i="${o.l}">${o.l}) ${esc(L)}</button>`; }).join('')
       : `<button class="btn pri reveal-answer">◉ Cevabımı düşündüm — göster</button>`}
-    <div class="reveal why"><h4>Çözüm mantığı / Reasoning</h4><p>${esc(q.reasoning||'')}</p></div>
-    <div class="reveal"><h4>Çeldirici merceği / Distractor lens</h4><p>${esc(q.distractor||'')}</p>
-      <div class="takeaway"><b>CEVAP: ${q.answer||'—'}</b>${q.takeaway?` · 💡 ${esc(q.takeaway)}`:''}</div></div>
+    <div class="reveal why"><h4>Çözüm mantığı / Reasoning</h4><p>${esc(langMode()==='en' && q.reason_en ? q.reason_en : (q.reason_tr||'—'))}</p></div>
+    <div class="reveal"><div class="takeaway"><b>CEVAP: ${q.answer||'—'}</b>${q.takeaway?` · 💡 ${esc(q.takeaway)}`:''}</div></div>
     <div class="reveal selfprompt">✍️ Neden bu cevap? Kendi cümlenle tek satır yaz (kendi kendine açıklama = en ucuz hafıza hilesi):<textarea data-note></textarea></div>
     <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">Ne kadar emindin?</span>
       <button class="btn" data-conf="0">🤔 Tahmin</button><button class="btn" data-conf="1">🙂 Eminim</button><button class="btn" data-conf="2">😎 Çok emin</button></div>
@@ -240,12 +247,11 @@ function viewCards(){
   toolbar();
 }
 function cardHTML(q, left){
-  const sp = q.stem ? splitBilingual(q.stem) : null;
   return `<div class="qwrap"><div class="qcard" data-qid="${q.id}">
     <div class="src">🃏 Hatırlama kartı · Bölüm ${q.ch} · Sayfa ${q.page} · ${left} kaldı${left>1?' — önce hatırlamaya ÇALIŞ':''}</div>
-    <p class="stem">${esc(sp?sp.tr:(q.stem||q.raw.slice(0,260)))}</p>
+    ${stemHTML(q)}
     <button class="btn pri reveal-answer" style="margin-top:8px">Cevabı aç</button>
-    <div class="reveal why"><h4>Cevap ${q.answer||''}</h4><p>${esc(q.reasoning||q.raw.slice(0,300))}</p>
+    <div class="reveal why"><h4>Cevap ${q.answer||''}</h4><p>${esc(q.reason_tr || q.stem_en || '')}</p>
       ${q.takeaway?`<div class="takeaway">💡 ${esc(q.takeaway)}</div>`:''}</div>
     <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">Nasıl geçti?</span>
       <button class="btn" data-conf="-1">😵 Zordu</button><button class="btn" data-conf="0">🙂 İyiydi</button><button class="btn" data-conf="1">😎 Kolaydı</button></div>
@@ -307,7 +313,7 @@ function viewErrors(){
     <p>Kitabın sonundaki defterin dijitali: yanlışlarını burada topla, kartlara karışsın.</p></section>
     <div class="qwrap">${l.length ? l.map(e=>{ const q = ALLQ.find(x=>x.id===e.id);
       return `<div class="qcard" style="opacity:.95"><div class="src">Bölüm ${e.ch} · Sayfa ${e.page} · ${new Date(e.when).toLocaleDateString('tr')}</div>
-      <p class="stem">${esc((e.stem||'').slice(0,240))}</p>${q?`<p style="font-size:14px;color:var(--ink-soft)"><b>${q.answer}</b> · ${esc(q.reasoning||'')}</p>`:''}</div>`;}).join('')
+      <p class="stem">${esc((e.stem||'').slice(0,240))}</p>${q?`<p style="font-size:14px;color:var(--ink-soft)"><b>${q.answer}</b> · ${esc(q.reason_tr||'')}</p>`:''}</div>`;}).join('')
       : '<p style="text-align:center;color:var(--ink-soft)">Henüz hata yok. Soru çözünce dolacak.</p>'}
     </div>
     ${l.length?'<p style="margin-top:18px"><button class="btn ghost" id="wipe">Defteri temizle</button></p>':''}`;
