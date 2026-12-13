@@ -84,7 +84,7 @@ body[data-lang="en"] .para.tr-main{font-family:var(--sans)}
 .supp-flag{color:var(--amber);font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;font-weight:700}
 .trdim{font-size:13px;opacity:.5}
 .trmirror{display:none!important}
-body[data-lang="en"] .trmirror{display:block!important}
+body[data-lang="en"] .trmirror{display:none!important}
 body[data-lang="en"] .enmirror.trmirror{border-left-color:var(--amber)}
 
 /* question / recall cards */

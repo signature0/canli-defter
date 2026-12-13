@@ -114,7 +114,7 @@ function viewHome(){
       ${cDue?`<span class="badge duechip">${cDue} 🔁</span>`:''}
       <span class="num">${String(c.n).padStart(2,'0')}</span>
       <div class="glyph">${{life:'🌱',molecules:'⚗️',cell:'🔬',transport:'💧',tree:'🌳',divide:'➗',genes:'🧬',eco:'🌍'}[c.icon]}</div>
-      <h3>${c.tr}</h3><div class="en">${c.en}</div>
+      <h3>${langMode()==='en' ? esc(c.en) : esc(c.tr)}</h3>${langMode()==='en' ? '' : `<div class="en">${c.en}</div>`}
       <div class="meta"><div class="progbar"><i style="width:${pct}%"></i></div><span>${pct}% · ${c.questions.length} ${L('soru','questions')}</span></div>
     </a>`;}).join('')}
   </div>
@@ -147,9 +147,9 @@ function viewChapter(n){
   app.innerHTML = `
     <div class="chhead"><canvas id="chmotif" width="220" height="220"></canvas>
       <div class="supp-flag">${page.supp?L('Konu Eki','Supplement'):L('Sayfa','Page')+' '+String(page.page).padStart(3,'0')}</div>
-      <h2>${String(c.n).padStart(2,'0')} · ${langMode()==='en' ? esc(c.en) : esc(c.tr)}</h2><p class="en">${langMode()==='en' ? esc(c.tr) : esc(c.en)}</p>
+      <h2>${String(c.n).padStart(2,'0')} · ${langMode()==='en' ? esc(c.en) : esc(c.tr)}</h2>${langMode()==='en' ? '' : `<p class="en">${esc(c.en)}</p>`}
       <div class="pager">
-        <div class="dots" title="Sayfalar">${c.pages.map((p,i)=>`<i class="${s[c.n+':'+p.page]?'seen':''} ${i===idx?'cur':''}" data-pg="${i}"></i>`).join('')}</div>
+        <div class="dots" title="${L('Sayfalar','Pages')}">${c.pages.map((p,i)=>`<i class="${s[c.n+':'+p.page]?'seen':''} ${i===idx?'cur':''}" data-pg="${i}"></i>`).join('')}</div>
         <div style="display:flex;gap:8px">
           ${c.questions.length?`<a class="btn ghost" href="#/ch/${n}#qs">❓ ${L('Bu bölümün soruları','This chapter\'s questions')}</a>`:''}
           <button class="btn ghost" id="prevP" ${idx===0?'disabled style=opacity:.4':''}>←</button>
@@ -181,13 +181,15 @@ function blockHTML(it){
   if (!tr && !en) return '';
   if (!en) return `<div class="blk para${mode==='en'?' trdim':''}">${esc(tr)}</div>`;
   if (!tr) return `<div class="blk para">${esc(en)}</div>`;
-  if (mode === 'en') return `<div class="blk para">${esc(en)}<span class="enmirror trmirror">${esc(tr)}</span></div>`;
+  if (mode === 'en') return `<div class="blk para">${esc(en)}</div>`;
   return `<div class="blk para tr-main">${esc(tr)}<span class="enmirror">${esc(en)}</span></div>`;
 }
 /* stem of a question, respecting language mode (data is pre-aligned TR/EN) */
+function pick(tr, en){ return langMode()==='en' ? (en || tr || '') : (tr || en || ''); }
+function tkText(t){ const p = String(t||'').split('|'); return langMode()==='en' ? (p[1]||p[0]) : p[0]; }
 function stemHTML(q){
   const mode = langMode();
-  if (mode === 'en' && q.stem_en) return `<p class="stem">${esc(q.stem_en)}</p><p class="stem-en trmirror">${esc(q.stem_tr)}</p>`;
+  if (mode === 'en' && q.stem_en) return `<p class="stem">${esc(q.stem_en)}</p>`;
   return `<p class="stem">${esc(q.stem_tr || q.stem_en || '')}</p>${q.stem_en && mode!=='tr' ? `<p class="stem-en">${esc(q.stem_en)}</p>` : ''}${q.stem_en && mode==='tr' ? `<p class="stem-en en-only">${esc(q.stem_en)}</p>` : ''}`;
 }
 function splitBilingual(b){
@@ -254,9 +256,9 @@ function cardHTML(q, left){
     <div class="src">🃏 ${L('Hatırlama kartı','Recall card')} · ${L('Bölüm','Chapter')} ${q.ch} · ${L('Sayfa','Page')} ${q.page} · ${left} ${L('kaldı','left')}${left>1?` — ${L('önce hatırlamaya ÇALIŞ','try to recall FIRST')}`:''}</div>
     ${stemHTML(q)}
     <button class="btn pri reveal-answer" style="margin-top:8px">${L('Cevabı aç','Reveal answer')}</button>
-    <div class="reveal why"><h4>${L('Cevap','Answer')} ${q.answer||''}</h4><p>${esc(q.reason_tr || q.stem_en || '')}</p>
-      ${q.takeaway?`<div class="takeaway">💡 ${esc(q.takeaway)}</div>`:''}</div>
-    <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">Nasıl geçti?</span>
+    <div class="reveal why"><h4>${L('Cevap','Answer')} ${q.answer||''}</h4><p>${esc(pick(q.reason_tr, q.reason_en) || q.stem_en || '')}</p>
+      ${q.takeaway?`<div class="takeaway">💡 ${esc(tkText(q.takeaway))}</div>`:''}</div>
+    <div class="reveal conf"><span style="font-size:13px;color:var(--ink-soft);align-self:center">${L('Nasıl geçti?','How did it go?')}</span>
       <button class="btn" data-conf="-1">😵 ${L('Zordu','Hard')}</button><button class="btn" data-conf="0">🙂 ${L('İyiydi','Okay')}</button><button class="btn" data-conf="1">😎 ${L('Kolaydı','Easy')}</button></div>
   </div></div>`;
 }
@@ -327,17 +329,17 @@ function viewErrors(){
 /* ---------- labs ---------- */
 function viewLab(){
   const kind = location.hash.split('/')[2];
-  app.innerHTML = `<section class="hero"><div class="kicker">Laboratuvar</div><h1 id="labtitle"></h1></section><div id="labslot"></div><p style="margin-top:14px"><a class="btn ghost" href="#/">← ${L('Haritaya dön','Back to map')}</a></p>`;
+  app.innerHTML = `<section class="hero"><div class="kicker">${L('Laboratuvar','Lab')}</div><h1 id="labtitle"></h1></section><div id="labslot"></div><p style="margin-top:14px"><a class="btn ghost" href="#/">← ${L('Haritaya dön','Back to map')}</a></p>`;
   if (kind==='osmos') labOsmos(); else if (kind==='mitosis') labMitosis(); else if (kind==='punnett') labPunnett();
   toolbar();
 }
 function labOsmos(){
-  $('#labtitle').textContent = '💧 Osmoz — su neden tuzun peşinden gider?';
+  $('#labtitle').textContent = L('💧 Osmoz — su neden tuzun peşinden gider?', '💧 Osmosis — why does water chase the salt?');
   $('#labslot').innerHTML = `<div class="lab"><canvas id="osm" height="260"></canvas>
-    <div class="row"><label style="font-size:13.5px">Sağ taraftaki tuz: <input id="salt" type="range" min="0" max="100" value="60" style="width:180px;vertical-align:middle"></label>
-    <button class="btn" id="pump">Çözeltiyi eşitle</button></div>
+    <div class="row"><label style="font-size:13.5px">${L('Sağ taraftaki tuz:','Salt on the right:')} <input id="salt" type="range" min="0" max="100" value="60" style="width:180px;vertical-align:middle"></label>
+    <button class="btn" id="pump">${L('Çözeltiyi eşitle','Equalize the solution')}</button></div>
     <p class="obs" id="osmobs"></p></div>
-    <div class="qcard"><div class="src">Neden önemli?</div><p class="stem">Bol su → az su yönüne (çok çözeltiden az çözeltiye) su geçişi = osmoz. Hücre tuzlu suya girerse sitoplazma su kaybeder (plazmoliz). Şimdi kaydıracı oyna ve su akışının yönünü tahmin et — sonra izle.</p></div>`;
+    <div class="qcard"><div class="src">${L('Neden önemli?','Why it matters?')}</div><p class="stem">${L('Bol su → az su yönüne (çok çözeltiden az çözeltiye) su geçişi = osmoz. Hücre tuzlu suya girerse sitoplazma su kaybeder (plazmoliz). Şimdi kaydıracı oyna ve su akışının yönünü tahmin et — sonra izle.', 'Water flows from where water is plentiful to where it is scarce (from dilute to concentrated solution) = osmosis. If a cell enters salty water, the cytoplasm loses water (plasmolysis). Now play with the slider and predict the direction of flow — then watch.')}</p></div>`;
   const cv = $('#osm'), cx = cv.getContext('2d'); let parts = [], salt = 60, W;
   const fit = () => { W = cv.clientWidth; cv.width = W; cv.height = 260; };
   fit(); window.addEventListener('resize', fit);
@@ -366,21 +368,28 @@ function labOsmos(){
     const lv = 40 + Math.max(-30, Math.min(30, flow*0.6));
     cx.fillStyle = 'rgba(80,150,220,.85)'; cx.fillRect(0, 260-(100+lv*0.5), W*0.5-2, 100+lv*0.5);
     cx.fillStyle = 'rgba(80,150,220,.6)'; cx.fillRect(W*0.5+2, 260-(100-lv*0.5), W*0.5-2, 100-lv*0.5);
-    $('#osmobs').textContent = flow>1 ? `→ Su soldan sağa akıyor (tuzlu tarafa). Seviye sağda yükseliyor. Akış: ${flow}` : flow<-1 ? `← Su sağdan sola akıyor. Akış: ${-flow}` : 'Denge: iki yönde eşit akış (dinamik denge).';
+    $('#osmobs').textContent = flow>1 ? L(`→ Su soldan sağa akıyor (tuzlu tarafa). Seviye sağda yükseliyor. Akış: ${flow}`, `→ Water flows left to right (to the salty side). Level rises on the right. Flow: ${flow}`) : flow<-1 ? L(`← Su sağdan sola akıyor. Akış: ${-flow}`, `← Water flows right to left. Flow: ${-flow}`) : L('Denge: iki yönde eşit akış (dinamik denge).', 'Balance: equal flow both ways (dynamic equilibrium).');
     requestAnimationFrame(tick);
   }
   tick();
 }
 function labMitosis(){
-  $('#labtitle').textContent = '➗ Mitoz — bir hücrenin kendi kopyası olması';
+  $('#labtitle').textContent = L('➗ Mitoz — bir hücrenin kendi kopyası olması', '➗ Mitosis — how one cell becomes its own copy');
+  const PHASES = langMode()==='en' ? ['Interphase','Prophase','Metaphase','Anaphase','Telophase'] : ['Interfaz','Profaz','Metafaz','Anafaz','Telofaz'];
   $('#labslot').innerHTML = `<div class="lab"><canvas id="mit" height="260"></canvas>
-    <div class="row">${['Interfaz','Profaz','Metafaz','Anafaz','Telofaz'].map((p,i)=>`<button class="btn ${i===0?'pri':''}" data-ph="${i}">${i+1}. ${p}</button>`).join('')}</div>
+    <div class="row">${PHASES.map((p,i)=>`<button class="btn ${i===0?'pri':''}" data-ph="${i}">${i+1}. ${p}</button>`).join('')}</div>
     <p class="obs" id="mitobs"></p></div>
-    <div class="qcard"><div class="src">Sınav tuzağı</div><p class="stem">Kromozom sayısı 2n olan hücre mitozda <b>2n</b> kalır (kromatitler ayrılır, kromozom sayısı interfazda DNA replikasyonuyla iki katlanmaz — kromatit sayısı iki katına çıkar). Kopyala-yapıştır = eşeyli üremede değil, mitozda.</p></div>`;
+    <div class="qcard"><div class="src">${L('Sınav tuzağı','Exam trap')}</div><p class="stem">${L('Kromozom sayısı 2n olan hücre mitozda <b>2n</b> kalır (kromatitler ayrılır, kromozom sayısı interfazda DNA replikasyonuyla iki katlanmaz — kromatit sayısı iki katına çıkar). Kopyala-yapıştır = eşeyli üremede değil, mitozda.', 'A cell with 2n chromosomes stays <b>2n</b> through mitosis (chromatids separate; chromosome number is not doubled by DNA replication at interphase — chromatid number doubles). Copy-paste = mitosis, not sexual reproduction.')}</p></div>`;
   const cv = $('#mit'), cx = cv.getContext('2d'); let ph = 0, t = 0;
   const fit = () => { cv.width = cv.clientWidth; cv.height = 260; };
   fit(); window.addEventListener('resize', fit);
-  const OBS = ['DNA serbest, kopyalanıyor (S). Kromozomlar henüz görünmez.',
+  const OBS = langMode()==='en'
+    ? ['DNA free and replicating (S phase). Chromosomes not visible yet.',
+       'Membrane dissolves, chromosomes become visible (sister chromatid pairs). Spindle fibers form.',
+       'Chromosomes line up single-file on the equator — KEY TRAP: single file in mitosis, PAIRS in meiosis-1!',
+       'Sister chromatids are pulled to the poles; once split, EACH is its own chromosome.',
+       'Nuclear envelope reforms, cytokinesis → two identical 2n cells.']
+    : ['DNA serbest, kopyalanıyor (S). Kromozomlar henüz görünmez.',
     'Zar erir, kromozomlar görünür (kromatit çiftleri). İğ iplikleri kurulur.',
     'Kromozomlar ekvatoral düzlemde tek sıra — ANA FARK: metafazda tek sıra, mayoz-1de çift sıra!',
     'Kardeş kromatitler kutuplara çekilir; ayrılınca HER BİRİ bir kromozomdur.',
@@ -409,14 +418,14 @@ function labMitosis(){
   tick();
 }
 function labPunnett(){
-  $('#labtitle').textContent = '🧬 Punnett karesi — iki ebeveyn, dört olasılık';
-  const AL = [['M','sarı & düz (dominant)','m','yeşil & buruşuk (resesif)']];
+  $('#labtitle').textContent = L('🧬 Punnett karesi — iki ebeveyn, dört olasılık', '🧬 Punnett square — two parents, four outcomes');
   $('#labslot').innerHTML = `<div class="lab">
-    <div class="row">Anne (ana birey): <select id="pa">${['MM','Mm','mm'].map(x=>`<option ${x==='Mm'?'selected':''}>${x}</option>`).join('')}</select>
-    Baba (baba birey): <select id="pb">${['MM','Mm','mm'].map(x=>`<option ${x==='Mm'?'selected':''}>${x}</option>`).join('')}</select></div>
+    <div class="row">${L('Anne (ana birey):','Parent A:')} <select id="pa">${['MM','Mm','mm'].map(x=>`<option ${x==='Mm'?'selected':''}>${x}</option>`).join('')}</select>
+    ${L('Baba (baba birey):','Parent B:')} <select id="pb">${['MM','Mm','mm'].map(x=>`<option ${x==='Mm'?'selected':''}>${x}</option>`).join('')}</select></div>
     <div class="punnett" id="grid"></div>
     <p class="obs" id="pratio"></p></div>
-    <div class="qcard"><div class="src">Neden işe yarar?</div><p class="stem">Mayoz sırasında aleller ayrılır — her gamet tek bir alel taşır. Punnett karesi bu ayrılmanın tüm olasılıklı sonuçlarını gösterir; Mendel'in 3:1 oranı buradan çıkar. Ebeveynleri değiştir ve oranı kendin tahmin et, sonra kontrol et.</p></div>`;
+    <div class="qcard"><div class="src">${L('Neden işe yarar?','Why it works?')}</div><p class="stem">${L('Mayoz sırasında aleller ayrılır — her gamet tek bir alel taşır. Punnett karesi bu ayrılmanın tüm olasılıklı sonuçlarını gösterir; Mendel\u0027in 3:1 oranı buradan çıkar. Ebeveynleri değiştir ve oranı kendin tahmin et, sonra kontrol et.', 'During meiosis alleles separate — each gamete carries a single allele. The Punnett square shows every possible outcome of that separation; Mendel\u0027s 3:1 ratio comes from here. Swap the parents and predict the ratio yourself, then check.')}
+    </p></div>`;
   const g = $('#grid');
   const draw = () => {
     const a = $('#pa').value, b = $('#pb').value;
@@ -424,9 +433,9 @@ function labPunnett(){
     let dom = 0; let html = `<div class="h"></div><div class="h">${gb[0]}</div><div class="h">${gb[1]}</div>`;
     for (const x of ga){ html += `<div class="h">${x}</div>`;
       for (const y of gb){ const geno = (x<=y ? x+y : y+x); const isD = geno.includes('M'); if (isD) dom++;
-        html += `<div class="${isD?'dom':'rec'}">${geno}<br><small>${isD?'sarı-düz':'yeşil-buruşuk'}</small></div>`; } }
+        html += `<div class="${isD?'dom':'rec'}">${geno}<br><small>${isD?L('sarı-düz','yellow-smooth'):L('yeşil-buruşuk','green-wrinkled')}</small></div>`; } }
     g.innerHTML = html;
-    $('#pratio').textContent = `Fenotip oranı: ${dom}:${4-dom} (sarı-düz : yeşil-buruşuk)${dom===3&&4-dom===1?' — 🎯 Mendel\'in meşhur 3:1 oranı!':''}`;
+    $('#pratio').textContent = L(`Fenotip oranı: ${dom}:${4-dom} (sarı-düz : yeşil-buruşuk)${dom===3&&4-dom===1?' — 🎯 Mendel\u0027in meşhur 3:1 oranı!':''}`, `Phenotype ratio: ${dom}:${4-dom} (yellow-smooth : green-wrinkled)${dom===3&&4-dom===1?' — 🎯 Mendel\u0027s famous 3:1 ratio!':''}`);
   };
   $('#pa').onchange = draw; $('#pb').onchange = draw; draw();
 }
